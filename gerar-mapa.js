@@ -81,13 +81,19 @@ const CORTES = {
   ],
 };
 
-// Projeção de Miller, com a faixa da Europa e do Oriente Médio alargada para caberem as fichas.
-const OESTE = -170, LESTE = 192, NORTE = 81, SUL = -56, W = 1400;
-const larg = l => l + 30 * Math.tanh((l - 14) / 22);
+// Projeção de Miller, com uma lente sobre a Europa: amplia nos dois sentidos para caberem as fichas,
+// e o alargamento some em direção ao sul, para a África manter a proporção.
+const OESTE = -170, LESTE = 192, NORTE = 79, SUL = -56, W = 1400;
+const suave = k => { const x = Math.max(0, Math.min(1, k)); return x * x * (3 - 2 * x); };
+const larg = (l, f) => l + 11 * Math.tanh((l - 14) / 20) * (.25 + .75 * suave((f - 18) / 24));
 const miller = f => 1.25 * Math.log(Math.tan(Math.PI / 4 + .4 * f * Math.PI / 180)) * 180 / Math.PI;
-const esc = W / (larg(LESTE) - larg(OESTE));
-const H = Math.round((miller(NORTE) - miller(SUL)) * esc);
-const proj = ([l, f]) => [(larg(l) - larg(OESTE)) * esc, (miller(NORTE) - miller(Math.max(SUL - 4, Math.min(NORTE, f)))) * esc].map(n => +n.toFixed(1));
+const alt = f => miller(f) + 9 * Math.tanh((f - 50) / 11);
+const esc = W / (larg(LESTE, 60) - larg(OESTE, 60));
+const H = Math.round((alt(NORTE) - alt(SUL)) * esc);
+const proj = ([l, f]) => [(larg(l, f) - larg(OESTE, 60)) * esc, (alt(NORTE) - alt(Math.max(SUL - 4, Math.min(NORTE, f)))) * esc].map(n => +n.toFixed(1));
+
+// Nomes dos continentes, em [longitude, latitude].
+const ROTULOS = [[-146, 30], [-112, -27], [0, 72], [-14, -14], [78, -14], [120, -42]];
 
 // Rússia e Fiji cruzam a linha de data: os pontos que vêm como -180 continuam para o leste.
 const pedacos = {};
@@ -123,7 +129,7 @@ const bordas = aneis.map(r => {
 });
 const fronteiras = DIVISAO.flatMap((_, a) => DIVISAO.flatMap((_, b) => b > a && [...bordas[a]].filter(p => bordas[b].has(p)).length >= 5 ? [[a, b]] : []));
 
-const mapa = { W, H, terras: DIVISAO.map(([n, c, l, f]) => [n, c, ...proj([l, f])]), fronteiras, caminhos };
+const mapa = { W, H, rotulos: ROTULOS.map(proj), terras: DIVISAO.map(([n, c, l, f]) => [n, c, ...proj([l, f])]), fronteiras, caminhos };
 fs.writeFileSync(path.join(__dirname, 'mapa.js'), `// Gerado por gerar-mapa.js. Dados: Natural Earth, domínio público.\nconst MAPA = ${JSON.stringify(mapa)};\nif (typeof module !== 'undefined') module.exports = MAPA;\n`);
 console.log(W, H, fs.statSync(path.join(__dirname, 'mapa.js')).size, 'bytes');
 DIVISAO.forEach((d, i) => console.log(d[0], '->', fronteiras.flatMap(([a, b]) => a === i ? [DIVISAO[b][0]] : b === i ? [DIVISAO[a][0]] : []).join(', ')));

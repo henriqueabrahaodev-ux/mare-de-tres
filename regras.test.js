@@ -1,6 +1,6 @@
 // Rode com: node regras.test.js
 const assert = require('node:assert');
-const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, ROTAS, trioValido, valorTroca, podeSair, podePor, progresso, baralhoMissoes, textoMissao } = require('./regras.js');
+const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, esgotarTempo, visao, MISSOES, CONTINENTES, detalheReforco, ROTAS, trioValido, valorTroca, podeSair, podePor, progresso, baralhoMissoes, textoMissao } = require('./regras.js');
 
 // Jogadas inválidas não mudam nada.
 {
@@ -58,6 +58,14 @@ for (const n of [2, 3, 4, 5, 6]) for (let s = 0; s < 60; s++) {
     assert.equal(g.rodada, r + 1);
   }
   assert.equal(visao(g, 0).missoes.filter(Boolean).length, 1);
+}
+// Tempo esgotado: vale em qualquer fase, até com a ocupação pendente, e quem conquistou recebe a carta.
+for (const fase of [0, 1, 2]) {
+  const g = novoJogo(), p = g.vez, q = (p + 1) % 3, total = g.tropas.reduce((a, b) => a + b);
+  Object.assign(g, { fase, conquistou: fase > 0, ocupar: fase === 1 ? { de: 0, para: 1, extra: 2 } : null });
+  assert.deepEqual(esgotarTempo(g).map(e => e.k), fase ? ['tempo', 'carta', 'vez'] : ['tempo', 'vez']);
+  assert.deepEqual([g.vez, g.fase, g.ocupar, g.cartas[p].length, g.tropas.reduce((a, b) => a + b), g.hist[0].k], [q, 0, null, fase ? 1 : 0, total, 'tempo']);
+  assert(g.sobra >= 3);
 }
 // Batalha: todas as combinações de dados, para cada número de dados.
 const combina = n => n ? combina(n - 1).flatMap(v => [1, 2, 3, 4, 5, 6].map(d => [...v, d])) : [[]];

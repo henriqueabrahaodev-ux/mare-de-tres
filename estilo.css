@@ -26,6 +26,8 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #hist,#cartas,#objetivo{background:var(--papel);color:var(--tinta);border:3px solid var(--preto);border-radius:3px;width:min(520px,92vw);max-height:80vh;padding:18px}
 #hist::backdrop,#cartas::backdrop,#objetivo::backdrop{background:#000a}#hist form,#cartas form{display:flex;justify-content:space-between;align-items:center;gap:12px}#hist ol{list-style:none;padding:0;margin:12px 0 0}#hist li{padding:6px 0;border-bottom:1px solid #3b4440}#hist .vez{color:#c9a24a;font-weight:700}#hist .eliminado,#hist .vitoria{color:var(--alerta);font-weight:700}
 
+#relogio{position:absolute;left:14px;top:14px;z-index:2;pointer-events:none;min-height:44px;padding:0 14px;display:grid;place-items:center;background:#0e1211e6;border:3px solid var(--c);border-radius:3px;font:400 24px/1 "Black Ops One","Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#relogio.pouco{background:#a5301c;border-color:#ffcf5a;color:#fff;animation:acende .5s ease-in-out infinite alternate}
 #verObj{position:absolute;right:14px;top:14px;z-index:2}
 #objetivo form{display:grid;gap:14px}#objetivo[open]{animation:entra .5s cubic-bezier(.2,1.5,.4,1)}#objCorpo{display:grid;gap:12px}#objetivo p{margin:0}
 #objetivo .alvoTxt{font-size:24px;line-height:1.2;color:#ffcf5a}#objetivo button{position:sticky;bottom:0}
@@ -44,7 +46,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #mapa{container-type:size;flex:1;position:relative;overflow:hidden;min-height:0;background:radial-gradient(ellipse at 50% 45%,#2a3835,var(--mar) 60%,#111817)}
 #rolo{position:absolute;inset:0;overflow:auto;display:grid;align-items:safe center;justify-content:safe center;scrollbar-width:thin}
 /* Nunca menor que 1000px: em tela pequena o mapa rola em vez de encolher. */
-#svg{width:max(1000px,min(100cqw,248cqh),min(190cqh,1500px));aspect-ratio:1400/564;display:block;user-select:none;-webkit-user-select:none}
+#svg{width:max(1000px,min(100cqw,100cqh*var(--prop)),min(85cqh*var(--prop),1500px));aspect-ratio:var(--prop);display:block;user-select:none;-webkit-user-select:none}
 .espuma{fill:none;stroke:#7f918b;stroke-width:2;stroke-linecap:round;opacity:.3;animation:mareja 5s ease-in-out infinite alternate}
 .grade{fill:none;stroke:#8fa39c;stroke-width:1;opacity:.12}
 .raso{animation:raso 4s ease-in-out infinite alternate}
@@ -73,17 +75,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 .ficha{transform:scale(.72);transform-box:fill-box;transform-origin:center}
 .ficha .fundo{fill:#e8e0cc;stroke:var(--preto);stroke-width:4}
 .fumaca{animation:fumaca 3s ease-out infinite;transform-box:fill-box;transform-origin:center}
-.fogo{animation:fogo .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom center}
-.luz{animation:pisca .9s steps(2) infinite}
-.radar .giro{animation:giro 6s linear infinite}
-.radar circle,.radar line{fill:none;stroke:#8fb59f;stroke-width:1.5;opacity:.35}
-.aviao{fill:#0a0d0c;animation:voa 26s linear infinite}
-#nuvens{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#nuvens i{position:absolute;width:520px;height:230px;background:radial-gradient(closest-side,#050706cc,#05070600);top:2%;left:-560px;animation:nuvem 58s linear infinite}
-#nuvens b{position:absolute;inset:0;background:#dfe9e4;opacity:0;animation:clarao 19s linear infinite}
 #mapa::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#000a)}
-#nuvens i:nth-child(2){top:38%;animation-duration:76s;animation-delay:-38s;width:640px}
-#nuvens i:nth-child(3){top:64%;animation-duration:66s;animation-delay:-16s;width:460px}
 #onda{position:absolute;inset:-5% auto -5% -60%;width:55%;border-radius:0 50% 50% 0/0 50% 50% 0;background:linear-gradient(90deg,#0000,#31443f 60%,#8ea69d 98%);pointer-events:none;opacity:.85}
 #faixa{position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;padding:16px;font:400 clamp(28px,6vw,52px)/1.05 "Black Ops One","Barlow Semi Condensed",sans-serif;visibility:hidden;color:#fff;background:var(--c,var(--preto));border-block:4px solid var(--preto)}
 #faixa.claro{color:var(--preto)}
@@ -127,11 +119,6 @@ details summary{cursor:pointer;min-height:32px;font-weight:700}details li{margin
 @keyframes acende{to{filter:brightness(1.45)}}
 @keyframes pisca{to{opacity:.55}}
 @keyframes fumaca{from{transform:none;opacity:.9}to{transform:translate(9px,-26px) scale(2.2);opacity:0}}
-@keyframes fogo{from{transform:scale(1,.8)}to{transform:scale(.85,1.15)}}
-@keyframes giro{to{transform:rotate(360deg)}}
-@keyframes clarao{0%,62%,66%,100%{opacity:0}63%{opacity:.1}64.5%{opacity:.03}65%{opacity:.08}}
-@keyframes voa{from{transform:translate(-120px,60px)}to{transform:translate(1320px,-60px)}}
-@keyframes nuvem{to{transform:translateX(calc(100vw + 700px))}}
 @keyframes entra{from{transform:translateY(50px) scale(.8);opacity:0}}
 @media(max-width:1200px){#topo.muitos{flex-wrap:wrap}.muitos #jogadores{flex-basis:100%}.muitos .jog{gap:2px 8px;padding:5px 8px}.muitos .jog svg{width:22px;height:22px;grid-row:auto}.muitos .jog small{grid-column:1/-1}.muitos #mare{margin-left:auto;display:flex;gap:8px;align-items:center}.muitos #ferr{display:flex}}
 @media(max-width:640px){#topo{padding:8px;gap:6px;flex-wrap:wrap}#jogadores{flex-basis:100%;gap:5px;grid-template-columns:repeat(min(var(--n,3),3),minmax(0,1fr))}.jog{padding:5px 6px}.jog svg{width:20px;height:20px}.jog strong{font-size:14px}.jog small{white-space:normal;line-height:1.2;grid-column:1/-1}.jog svg{grid-row:auto}#mare{flex:1;padding:3px 8px}#ferr{display:flex}#ferr button{min-height:44px}#barra{padding:8px 12px;height:176px;overflow:auto;align-content:flex-start}#barra .txt{flex-basis:100%}.jog strong span{display:none}.jog.eu strong{text-decoration:underline 3px}.dado{width:36px;height:36px}.dado div u{width:6px;height:6px}#dados{padding:10px}#dados .fila{gap:8px}}

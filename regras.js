@@ -120,6 +120,13 @@ function passarVez(g, rnd = Math.random) {
   return ev;
 }
 
+// O tempo da vez acabou: o reforço que não foi colocado se perde.
+function esgotarTempo(g, rnd = Math.random) {
+  const ev = [{ k: 'tempo', p: g.vez }, ...passarVez(g, rnd)];
+  registrar(g, ev);
+  return ev;
+}
+
 // Aplica a jogada `a` do jogador `p`. Devolve os eventos para animar, ou null se a jogada não vale.
 function jogar(g, p, a, rnd = Math.random) {
   if (g.venceu !== null || p !== g.vez || !a || (g.ocupar && a.k !== 'ocupar')) return null;
@@ -199,4 +206,4 @@ function jogar(g, p, a, rnd = Math.random) {
 // O que o jogador p pode ver: missões alheias só aparecem no fim; das cartas alheias, só a quantidade.
 const visao = (g, p) => ({ ...g, baralho: null, descarte: null, cartas: g.cartas.map((c, i) => i === p ? c : c.map(() => null)), missoes: g.missoes.map((m, i) => i === p || g.venceu !== null ? m : null) });
 
-if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, aPor, progresso, baralhoMissoes };
+if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, esgotarTempo, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, aPor, progresso, baralhoMissoes };

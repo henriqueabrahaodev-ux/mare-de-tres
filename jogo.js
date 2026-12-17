@@ -20,15 +20,6 @@ function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('
 const FORMAS = ['<circle class="fundo" r="21"/>', '<rect class="fundo" x="-19" y="-19" width="38" height="38" rx="6"/>', '<path class="fundo" d="M0-26 25 0 0 26-25 0Z"/>',
   '<path class="fundo" d="M0-27 27 20H-27Z"/>', '<path class="fundo" d="M-10-24H10V-10H24V10H10V24H-10V10H-24V-10H-10Z"/>', '<path class="fundo" d="M-22-22H22V4L0 26-22 4Z"/>'];
 const brasao = p => `<svg viewBox="-30 -30 60 60" aria-hidden="true"><g fill="${CORES[p]}" stroke="#e8e0cc" stroke-width="4">${FORMAS[p].replace('class="fundo"', '')}</g></svg>`;
-const FOGO = '<circle class="fumaca" cx="2" cy="-22" r="6" fill="#0a0d0c"/><path class="fogo" d="M-6 0Q-9-9-1-18 1-11 5-12 8-5 5 0Z" fill="#ff7a2e"/><path class="fogo" d="M-3 0Q-3-6 1-9 4-4 3 0Z" fill="#ffd27a"/>';
-const DESENHOS = {
-  ruina: '<path d="M-16 0V-15L-12-12-9-18V-8L-4-10V0ZM0 0V-22L4-18 7-21V-11L12-13V0Z" fill="#171b1a"/><path d="M-13-8h3v3h-3zM3-14h3v3H3z" fill="#ff7a2e"/><g transform="translate(13 0) scale(.75)">' + FOGO + '</g>',
-  fogo: FOGO,
-  bunker: '<path d="M-17 0-13-11H13L17 0Z" fill="#3b4440"/><path d="M-13-11H13L10-14H-10Z" fill="#59645f"/><path d="M-8-8H8V-5H-8Z" fill="#0a0d0c"/><path d="M6-7H22V-5H6Z" fill="#171b1a"/>',
-  torre: '<path d="M-7 0 0-28 7 0M-5-8H5M-3-17H3" fill="none" stroke="#171b1a" stroke-width="2.5"/><circle class="luz" cy="-29" r="3" fill="#ff3b1f"/>',
-  montanha: '<path d="M-16 0-4-22 4-11 9-17 18 0Z" fill="#1d2221"/><path d="M-8-14-4-22 0-16-3-13-5-15Z" fill="#9aa5a0"/>',
-};
-const ENFEITES = [['bunker', 470, 66], ['fogo', 400, 392], ['ruina', 735, 258], ['fogo', 572, 290], ['montanha', 985, 252], ['torre', 800, 105], ['bunker', 1330, 100], ['torre', 1258, 458]];
 // Nome comprido vira duas linhas embaixo da ficha.
 function linhasNome(n) {
   const p = n.split('/'), meio = Math.ceil(p.length / 2);
@@ -49,20 +40,18 @@ function trechos(a, b) {
 
 function desenharMapa() {
   const { W, H, caminhos } = MAPA;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.setProperty('--prop', W / H);
   const ondas = Array.from({ length: 44 }, (_, i) => `<path class="espuma" style="animation-delay:${-i * .7}s" d="M${(i * 397) % W} ${(i * 211) % H}q9-9 18 0t18 0"/>`).join('');
   const rotas = ROTAS.map(([a, b]) => '<path class="rota" d="' + trechos(a, b).map(([[x, y], [u, v]]) =>
     `M${x} ${y}Q${(x + u) / 2 + (v - y) * .1} ${(y + v) / 2 - (u - x) * .1} ${u} ${v}`).join('') + '"/>').join('');
   const camada = (cl, extra = '') => `<g class="${cl}" ${extra}>${caminhos.map(d => `<path d="${d}"/>`).join('')}</g>`;
   const terras = TERRAS.map((_, t) => `<g class="terra" data-t="${t}" role="button" tabindex="0"><path class="chao" d="${caminhos[t]}" fill="#4d5550"/></g>`).join('');
-  const nomesCont = [[110, 330], [205, 460], [625, 50], [560, 400], [985, 425], [1290, 530]].map(([x, y], i) =>
+  const nomesCont = MAPA.rotulos.map(([x, y], i) =>
     `<text class="cont" data-c="${i}" tabindex="0" role="img" aria-label="${CONTINENTES[i].nome}, bônus de ${CONTINENTES[i].bonus} tropas, ${TERRAS.filter(t => t[1] === i).length} territórios" x="${x}" y="${y}">${CONTINENTES[i].nome} +${CONTINENTES[i].bonus}</text>`).join('');
-  const enfeites = ENFEITES.map(([d, x, y]) => `<g transform="translate(${x} ${y})">${DESENHOS[d]}</g>`).join('');
   const fichas = TERRAS.map(([nome, , x, y], t) => `<g class="marca" data-m="${t}" transform="translate(${x} ${y})"><g class="salto"><g class="ficha"></g><text class="num"></text></g><text class="nm">${linhasNome(nome)}</text></g>`).join('');
   const grade = Array.from({ length: 13 }, (_, i) => `M${i * W / 12} 0V${H}`).join('') + Array.from({ length: 7 }, (_, i) => `M0 ${i * H / 6}H${W}`).join('');
-  svg.innerHTML = `<path class="grade" d="${grade}"/>${ondas}<g class="radar" transform="translate(545 490)"><circle r="20"/><circle r="40"/><circle r="60"/><g class="giro"><path d="M0 0V-60A60 60 0 0 1 42-42Z" fill="#8fb59f" opacity=".3"/><line y2="-60"/></g></g>
-    ${camada('raso')}<g id="rotas">${rotas}</g>${camada('penha', 'transform="translate(0 6)"')}${terras}<g pointer-events="none">${enfeites}</g><g id="barcos" pointer-events="none"></g>${nomesCont}<g id="fichas">${fichas}</g>
-    <g pointer-events="none">${[.25, .31, .72].map((y, i) => `<g class="aviao" style="animation-delay:${[-3, -4, -16][i]}s"><path transform="translate(0 ${H * y})" d="M30 0 22-3H8L-2-20H-7L-3-3H-14L-19-9H-23L-20 0-23 9H-19L-14 3H-3L-7 20H-2L8 3H22Z"/></g>`).join('')}</g>`;
+  svg.innerHTML = `<path class="grade" d="${grade}"/>${ondas}
+    ${camada('raso')}<g id="rotas">${rotas}</g>${camada('penha', 'transform="translate(0 6)"')}${terras}<g id="barcos" pointer-events="none"></g>${nomesCont}<g id="fichas">${fichas}</g>`;
 }
 const marcaEl = t => svg.querySelector(`[data-m="${t}"]`);
 // No celular o mapa é mais largo que a tela: leva a rolagem até o lugar da ação.
@@ -198,6 +187,8 @@ async function animar(e, g) {
     som('mare'); anima($('#onda'), [{ transform: 'none' }, { transform: 'translateX(310%)' }], 1900);
     await espera(350); pintarRotas(e.mare);
     await faixa(e.mare === 1 ? 'A maré subiu!' : 'A maré baixou!', '#31443f', 1500);
+  } else if (e.k === 'tempo') {
+    await faixa(e.p === E.seat ? 'Seu tempo acabou!' : `O tempo de ${nome(e.p)} acabou!`, '#0a0d0c', 1300);
   } else if (e.k === 'vez') {
     if (e.p === E.seat) som('corneta');
     await faixa(e.p === E.seat ? 'Sua vez!' : `Vez de ${nome(e.p)}`, cor);
@@ -238,13 +229,13 @@ let E = null;          // último estado mostrado: {seat, jogadores, g}
 let fila = [], ocupado = false, sel = null, alvo = null;
 let aguardando = false; // jogada enviada, ainda sem resposta: evita que um toque duplo valha por dois
 let escolha = null;     // quantidade de tropas escolhida no controle
-let mudouEm = Date.now();
-const PARADO_MS = 90000;
+const VEZ_MS = 180000;  // tempo de cada vez
 const nome = p => E?.jogadores[p]?.nome ?? '…';
 
 async function receber(m) {
   fila.push(m); aguardando = false;
-  if (m.ev?.length) mudouEm = Date.now();
+  // Cada aparelho conta com o próprio relógio: quem criou a sala manda só quanto falta.
+  m.fim = Date.now() + m.resta;
   if (ocupado) return;
   ocupado = true;
   while (fila.length) {
@@ -265,6 +256,16 @@ async function receber(m) {
     pintar();
   }
 }
+let avisou = false;
+setInterval(() => {
+  const r = $('#relogio'), falta = E?.g && E.g.venceu === null ? Math.max(0, Math.ceil((E.fim - Date.now()) / 1000)) : null;
+  r.hidden = falta === null;
+  if (falta === null) return;
+  r.textContent = `${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}`;
+  r.style.setProperty('--c', CORES[E.g.vez]); r.classList.toggle('pouco', falta <= 30);
+  if (falta > 30) avisou = false;
+  else if (!avisou && minhaVez()) { avisou = true; avisar(`Faltam ${falta} segundos para sua vez acabar.`); }
+}, 250);
 const minhaVez = () => !ocupado && E?.g && E.g.venceu === null && E.g.vez === E.seat;
 function agir(a) {
   if (!minhaVez() || aguardando) return;
@@ -312,12 +313,8 @@ function pintar() {
     if (eu === 0) acoes = btn('revanche', 'Jogar de novo', 'ouro');
   } else if (!minha) {
     titulo = `Vez de ${nome(g.vez)}`;
-    texto = (terrasDe(g, eu).length ? '' : 'Seu exército caiu, mas você pode assistir até o fim. ') + (E.jogadores[g.vez].on ? `Fase: ${FASES[g.fase].toLowerCase()}. Acompanhe o mapa.` : 'A conexão caiu. A partida continua quando a pessoa reabrir o link.');
-    if (eu === 0 && g.vez !== 0) {
-      const falta = mudouEm + PARADO_MS - Date.now();
-      if (!E.jogadores[g.vez].on || falta <= 0) acoes = btn('pular', 'Pular a vez');
-      else { clearTimeout(pintar.t); pintar.t = setTimeout(() => { if (!ocupado) pintar(); }, falta + 50); }
-    }
+    texto = (terrasDe(g, eu).length ? '' : 'Seu exército caiu, mas você pode assistir até o fim. ') + (E.jogadores[g.vez].on ? `Fase: ${FASES[g.fase].toLowerCase()}. Acompanhe o mapa.` : 'A conexão caiu. Se a pessoa não voltar pelo link, a vez passa quando o tempo acabar.');
+    if (eu === 0 && !E.jogadores[g.vez].on) acoes = btn('pular', 'Pular a vez');
   } else if (g.ocupar) {
     titulo = `Você tomou ${n(g.ocupar.para)}!`; texto = `Quantas tropas de ${n(g.ocupar.de)} ocupam o território? No máximo ${g.ocupar.extra + 1}.`;
     acoes = faixaN(1, g.ocupar.extra + 1) + btn('ocupar', 'Enviar', 'ouro');
@@ -356,7 +353,7 @@ const linhaHist = e => {
   return { por: () => `${q} pôs ${e.n} em ${n(e.t)}`, troca: () => `${q} trocou cartas por ${e.n} tropas${e.bonus.length ? `, com +${BONUS_CARTA} em ${e.bonus.map(n).join(' e ')}` : ''}`, carta: () => `${q} recebeu uma carta`,
     batalha: () => `${q} atacou ${n(e.para)} (${nome(e.alvo)}) a partir de ${n(e.de)}: ${e.venceu ? 'conquistou' : 'não conquistou'}. Baixas: ${e.pa} no ataque, ${e.pd} na defesa`,
     eliminado: () => `${q} eliminou ${nome(e.alvo)}`, mover: () => `${q} moveu ${e.n} de ${n(e.de)} para ${n(e.para)}`,
-    mare: () => e.mare === 1 ? 'A maré subiu' : 'A maré baixou', vez: () => `Vez de ${q}`, vitoria: () => `${q} venceu a guerra` }[e.k]?.() ?? '';
+    mare: () => e.mare === 1 ? 'A maré subiu' : 'A maré baixou', vez: () => `Vez de ${q}`, tempo: () => `O tempo de ${q} acabou`, vitoria: () => `${q} venceu a guerra` }[e.k]?.() ?? '';
 };
 $('#verHist').onclick = () => {
   $('#hist ol').innerHTML = E.g.hist.map(e => `<li class="${e.k}">${esc(linhaHist(e))}</li>`).reverse().join('') || '<li>Nada aconteceu ainda.</li>';
@@ -467,11 +464,13 @@ function abrirSala(s) {
   sala = s;
   let conexoes = [null];
   const salvar = () => guarda.por('sala:' + sala.codigo, JSON.stringify(sala));
+  let prazo = Date.now() + VEZ_MS; // recomeça se quem criou a sala recarregar a página
   const difundir = (ev = []) => {
+    if (ev.some(e => e.k === 'vez')) prazo = Date.now() + VEZ_MS;
     salvar();
     const jogadores = sala.lugares.map((l, i) => ({ nome: l.nome, on: i === 0 || !!conexoes[i]?.open }));
     sala.lugares.forEach((_, i) => {
-      const m = { t: 'estado', seat: i, jogadores, g: sala.g && visao(sala.g, i), ev };
+      const m = { t: 'estado', seat: i, jogadores, g: sala.g && visao(sala.g, i), resta: prazo - Date.now(), ev };
       if (i === 0) receber(structuredClone(m)); else if (conexoes[i]?.open) conexoes[i].send(m);
     });
   };
@@ -488,7 +487,7 @@ function abrirSala(s) {
     }
     // A revanche volta para a sala, onde dá para entrar mais gente.
     else if (i === 0 && m.t === 'revanche' && sala.g?.venceu != null) { sala.g = null; difundir(); }
-    else if (i === 0 && m.t === 'pular' && sala.g?.venceu === null && sala.g.vez !== 0 && (!conexoes[sala.g.vez]?.open || Date.now() - mudouEm >= PARADO_MS)) { const ev = passarVez(sala.g); registrar(sala.g, ev); difundir(ev); }
+    else if (i === 0 && m.t === 'pular' && sala.g?.venceu === null && sala.g.vez !== 0 && !conexoes[sala.g.vez]?.open) { const ev = passarVez(sala.g); registrar(sala.g, ev); difundir(ev); }
   };
   enviar = m => tratar(0, m);
   const entrar = (c, m) => {
@@ -525,6 +524,7 @@ function abrirSala(s) {
       else if (!sala.pronta) { avisar('Sem contato com o servidor de salas. Tentando de novo…'); peer.destroy(); setTimeout(ligar, 4000); }
     });
   })();
+  setInterval(() => { if (sala.g?.venceu === null && Date.now() >= prazo) difundir(esgotarTempo(sala.g)); }, 500);
   setInterval(() => conexoes.forEach(c => { if (c?.open && Date.now() - c.visto > 20000) c.close(); }), 5000);
   difundir();
 }
@@ -560,6 +560,7 @@ function entrarSala(cod, nomeMeu) {
 /* ---------- telas de entrada ---------- */
 const REGRAS = `<details><summary>Como se joga</summary><ul>
   <li>Na sua vez: reforce, ataque quantas vezes quiser e desloque tropas. Cada tropa se desloca uma vez por turno.</li>
+  <li>Cada vez dura até ${VEZ_MS / 60000} minutos. Se o tempo acabar, a vez passa e o reforço que não foi colocado se perde.</li>
   <li>Na primeira rodada, todos só reforçam.</li>
   <li>Ao conquistar, entram no máximo tantas tropas quantas atacaram na última rolagem, até 3.</li>
   <li>O ataque rola até 3 dados e a defesa também. Os maiores se enfrentam e o empate é da defesa.</li>
