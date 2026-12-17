@@ -23,9 +23,13 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #mare{background:var(--papel);border-radius:3px;padding:6px 12px;font-size:14px;display:grid;place-content:center;text-align:center;line-height:1.2}
 
 #ferr{display:grid;gap:4px;grid-template-columns:auto auto;align-content:center}#ferr button{min-height:32px;padding:4px 10px;font-size:14px;box-shadow:none}
-#hist,#cartas,#objetivo{background:var(--papel);color:var(--tinta);border:3px solid var(--preto);border-radius:3px;width:min(520px,92vw);max-height:80vh;padding:18px}
-#hist::backdrop,#cartas::backdrop,#objetivo::backdrop{background:#000a}#hist form,#cartas form{display:flex;justify-content:space-between;align-items:center;gap:12px}#hist ol{list-style:none;padding:0;margin:12px 0 0}#hist li{padding:6px 0;border-bottom:1px solid #3b4440}#hist .vez{color:#c9a24a;font-weight:700}#hist .eliminado,#hist .vitoria{color:var(--alerta);font-weight:700}
+#hist,#cartas,#objetivo,#fim{background:var(--papel);color:var(--tinta);border:3px solid var(--preto);border-radius:3px;width:min(520px,92vw);max-height:80vh;padding:18px}
+#hist::backdrop,#cartas::backdrop,#objetivo::backdrop,#fim::backdrop{background:#000a}#hist form,#cartas form{display:flex;justify-content:space-between;align-items:center;gap:12px}#hist ol{list-style:none;padding:0;margin:12px 0 0}#hist li{padding:6px 0;border-bottom:1px solid #3b4440}#hist .vez{color:#c9a24a;font-weight:700}#hist .eliminado,#hist .vitoria{color:var(--alerta);font-weight:700}
 
+#fim{width:min(620px,94vw);max-height:92vh}#fim[open]{animation:entra .5s cubic-bezier(.2,1.5,.4,1)}#fim h2{font-size:clamp(28px,7vw,42px);color:#ffcf5a}#fim p{margin:8px 0}
+#fim ol{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}#fim li{display:grid;grid-template-columns:34px 1fr;gap:0 10px;align-items:center;padding:8px 10px;background:#141817;border-left:5px solid var(--c);border-radius:3px}#fim li.venceu{box-shadow:inset 0 0 0 2px #c9a24a}
+#fim li svg{width:32px;height:32px;grid-row:span 3}#fim li em{font-style:normal;color:#ffcf5a}#fim li small{font-size:14px;color:#b9c4bf}
+#fim .linha{display:flex;flex-wrap:wrap;gap:10px;position:sticky;bottom:-18px;margin:0 -18px -18px;padding:12px 18px 18px;background:var(--papel)}
 #relogio{position:absolute;left:14px;top:14px;z-index:2;pointer-events:none;min-height:44px;padding:0 14px;display:grid;place-items:center;background:#0e1211e6;border:3px solid var(--c);border-radius:3px;font:400 24px/1 "Black Ops One","Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
 #relogio.pouco{background:#a5301c;border-color:#ffcf5a;color:#fff;animation:acende .5s ease-in-out infinite alternate}
 #verObj{position:absolute;right:14px;top:14px;z-index:2}

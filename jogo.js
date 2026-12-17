@@ -240,7 +240,8 @@ async function receber(m) {
   ocupado = true;
   while (fila.length) {
     const n = fila.shift(), comecou = n.g && (!E?.g || n.ev?.some(e => e.k === 'inicio'));
-    E = n; $('#barra').inert = true; $('#topo').hidden = $('#barra').hidden = !n.g;
+    E = n; if (n.g?.venceu == null) $('#fim').close();
+    $('#barra').inert = true; $('#topo').hidden = $('#barra').hidden = !n.g;
     try {
       if (n.g) {
         mostrarContinente(null);
@@ -314,8 +315,8 @@ function pintar() {
   let titulo, texto, acoes = '';
   if (g.venceu !== null) {
     titulo = g.venceu === eu ? 'Você venceu!' : `${nome(g.venceu)} venceu!`;
-    texto = g.missoes.map((m, p) => `${nome(p)}: ${textoMissao(m, E.jogadores.map(j => j.nome))}. ${g.est[p].conquistas} conquistas, ${g.est[p].causadas} baixas causadas, ${g.est[p].sofridas} sofridas.`).join('\n');
-    if (eu === 0) acoes = btn('revanche', 'Jogar de novo', 'ouro');
+    texto = 'A partida terminou.';
+    acoes = btn('resultado', 'Ver resultado', 'ouro');
   } else if (!minha) {
     titulo = `Vez de ${nome(g.vez)}`;
     texto = (terrasDe(g, eu).length ? '' : 'Seu exército caiu, mas você pode assistir até o fim. ') + (E.jogadores[g.vez].on ? `Fase: ${FASES[g.fase].toLowerCase()}. Acompanhe o mapa.` : 'A conexão caiu. Se a pessoa não voltar pelo link, a vez passa quando o tempo acabar.');
@@ -350,6 +351,7 @@ function pintar() {
   $('#verObj').hidden = g.venceu !== null;
   if ($('#objetivo').open) pintarObjetivo();
   if ($('#cartas').open) pintarCartas();
+  if (g.venceu === null) viuFim = false; else if (!viuFim) abrirFim();
   // Redesenhar tira o foco do teclado: devolve ao mesmo lugar.
   if (foco.t) terraEl(foco.t).focus({ preventScroll: true }); else if (foco.a) $(`#barra [data-a="${foco.a}"]`)?.focus();
 }
@@ -376,6 +378,32 @@ function pintarObjetivo() {
 }
 function abrirObjetivo() { if (!E?.g || E.g.venceu !== null) return; pintarObjetivo(); if (!$('#objetivo').open) $('#objetivo').showModal(); }
 $('#verObj').onclick = abrirObjetivo;
+
+/* fim de jogo */
+let viuFim = false; // abre sozinha uma vez por partida
+function abrirFim() {
+  const g = E.g, nomes = E.jogadores.map(j => j.nome), ordem = [g.venceu, ...nomes.map((_, p) => p).filter(p => p !== g.venceu)];
+  const qtd = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  viuFim = true;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('#fimTitulo').textContent = g.venceu === E.seat ? 'Você venceu!' : `${nome(g.venceu)} venceu!`;
+  $('#fimTexto').textContent = `Fim de jogo na rodada ${g.rodada}. Estes eram os objetivos secretos:`;
+  $('#fim ol').innerHTML = ordem.map(p => {
+    const { conquistas, causadas, sofridas } = g.est[p], t = terrasDe(g, p).length;
+    return `<li class="${p === g.venceu ? 'venceu' : ''}" style="--c:${CORES[p]}">${brasao(p)}<strong>${esc(nomes[p])}${p === E.seat ? ' (você)' : ''}${p === g.venceu ? ' <em>cumpriu o objetivo</em>' : ''}</strong>
+      <span>${esc(textoMissao(g.missoes[p], nomes))}</span><small>${t ? qtd(t, 'território', 'territórios') : 'Eliminado'}, ${qtd(conquistas, 'conquista', 'conquistas')}, ${qtd(causadas, 'baixa causada', 'baixas causadas')}, ${qtd(sofridas, 'sofrida', 'sofridas')}</small></li>`;
+  }).join('');
+  const dono = E.seat === 0;
+  $('#fim [data-f=revanche]').hidden = !dono;
+  $('#fimAviso').textContent = dono ? 'Jogar de novo leva todos de volta para a sala. Se você for para a tela inicial, a sala fecha.' : `Para jogar de novo, espere aqui: ${nome(0)} pode reabrir a sala.`;
+  $('#fim').showModal();
+}
+$('#fim').onclick = e => {
+  const f = e.target.dataset.f;
+  if (f === 'revanche') enviar({ t: f });
+  else if (f === 'inicio') location.assign(location.pathname);
+  else if (f === 'mapa') $('#fim').close();
+};
 
 /* cartas */
 const DESENHO_SIMBOLO = [
@@ -456,7 +484,8 @@ $('#barra').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a, n = Number($('#qtd')?.value);
   if (!a) return;
   if (a === 'cartas') return abrirCartas();
-  if (a === 'revanche' || a === 'pular') return enviar({ t: a });
+  if (a === 'resultado') return abrirFim();
+  if (a === 'pular') return enviar({ t: a });
   agir({ por: { k: 'por', t: sel, n }, atacar: { k: 'atacar', de: sel, para: alvo }, tudo: { k: 'atacar', de: sel, para: alvo, tudo: true },
     ocupar: { k: 'ocupar', n: n - 1 }, fase: { k: 'fase' }, mover: { k: 'mover', de: sel, para: alvo, n }, fim: { k: 'fim' } }[a]);
 });
