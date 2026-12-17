@@ -1,73 +1,127 @@
 // Gera mapa.js a partir do Natural Earth (domínio público). Só é preciso rodar para mudar a divisão do mapa:
-//   npm i --no-save world-atlas@2 topojson-client@3 && node gerar-mapa.js
+//   npm i --no-save world-atlas@2 topojson-client@3 polygon-clipping@0.15 && node gerar-mapa.js
 const fs = require('node:fs'), path = require('node:path');
-const { merge, neighbors } = require('topojson-client');
+const { feature } = require('topojson-client');
+const pc = require('polygon-clipping');
 const mundo = require('world-atlas/countries-110m.json');
 
-// [nome, continente, longitude e latitude da ficha, países]
+// [nome, continente, longitude e latitude da ficha, países]. "País#Nome" é a parte do país cortada em CORTES.
 const DIVISAO = [
+  ['Alasca', 0, -153, 65, 'United States of America#Alasca'],
   ['Groenlândia', 0, -42, 73, 'Greenland'],
-  ['Canadá', 0, -108, 58, 'Canada'],
-  ['Estados Unidos', 0, -99, 40, 'United States of America'],
-  ['México', 0, -103, 24.5, 'Mexico'],
-  ['Caribe', 0, -80, 16, 'Guatemala,Belize,Honduras,El Salvador,Nicaragua,Costa Rica,Panama,Cuba,Haiti,Dominican Rep.,Jamaica,Puerto Rico,Bahamas,Trinidad and Tobago'],
-  ['Orinoco', 1, -67, 5, 'Colombia,Venezuela,Ecuador,Guyana,Suriname,Guiana Francesa'],
-  ['Andes', 1, -71, -14, 'Peru,Bolivia'],
-  ['Brasil', 1, -49, -11, 'Brazil'],
-  ['Cone Sul', 1, -66, -35, 'Argentina,Chile,Uruguay,Paraguay,Falkland Is.'],
-  ['Ilhas Britânicas', 2, -8, 56, 'United Kingdom,Ireland'],
-  ['Nórdicos', 2, 16, 64, 'Norway,Sweden,Finland,Denmark,Iceland'],
-  ['Europa Ocidental', 2, 0, 45.5, 'France,Spain,Portugal,Belgium,Netherlands,Luxembourg,Germany,Switzerland,Austria'],
-  ['Leste Europeu', 2, 33, 52.5, 'Poland,Estonia,Latvia,Lithuania,Belarus,Ukraine,Moldova,Czechia,Slovakia,Hungary'],
-  ['Mediterrâneo', 2, 19, 40.5, 'Italy,Slovenia,Croatia,Bosnia and Herz.,Serbia,Montenegro,Kosovo,Albania,Macedonia,Greece,Bulgaria,Romania'],
-  ['Magrebe', 3, 5, 29, 'Morocco,W. Sahara,Algeria,Tunisia,Libya'],
-  ['Nilo', 3, 30, 20, 'Egypt,Sudan,S. Sudan'],
-  ['África Ocidental', 3, -3, 13, "Mauritania,Mali,Niger,Nigeria,Senegal,Gambia,Guinea-Bissau,Guinea,Sierra Leone,Liberia,Côte d'Ivoire,Ghana,Togo,Benin,Burkina Faso"],
-  ['Congo', 3, 20, 0, 'Chad,Central African Rep.,Cameroon,Eq. Guinea,Gabon,Congo,Dem. Rep. Congo,Angola'],
-  ['Chifre da África', 3, 39, 4, 'Ethiopia,Eritrea,Djibouti,Somalia,Somaliland,Kenya,Uganda,Rwanda,Burundi,Tanzania'],
-  ['África Austral', 3, 25, -22, 'Zambia,Malawi,Mozambique,Zimbabwe,Botswana,Namibia,South Africa,Lesotho,eSwatini,Madagascar'],
-  ['Rússia', 4, 95, 62, 'Russia'],
-  ['Ásia Central', 4, 67, 46, 'Kazakhstan,Uzbekistan,Turkmenistan,Kyrgyzstan,Tajikistan'],
-  ['Anatólia', 4, 40, 39.5, 'Turkey,Georgia,Armenia,Azerbaijan,Cyprus,N. Cyprus'],
-  ['Arábia', 4, 45, 24, 'Saudi Arabia,Yemen,Oman,United Arab Emirates,Qatar,Kuwait,Iraq,Syria,Jordan,Lebanon,Israel,Palestine'],
-  ['Pérsia', 4, 61, 32, 'Iran,Afghanistan,Pakistan'],
-  ['Índia', 4, 79, 21, 'India,Nepal,Bhutan,Bangladesh,Sri Lanka'],
-  ['China', 4, 104, 33, 'China'],
-  ['Mongólia', 4, 104, 46.8, 'Mongolia'],
-  ['Extremo Oriente', 4, 134, 37, 'Japan,South Korea,North Korea,Taiwan'],
-  ['Sudeste Asiático', 4, 101, 16, 'Myanmar,Thailand,Laos,Vietnam,Cambodia,Malaysia,Brunei'],
-  ['Insulíndia', 5, 115, -2, 'Indonesia,Philippines,Timor-Leste'],
-  ['Austrália', 5, 134, -25, 'Australia'],
-  ['Pacífico Sul', 5, 160, -13, 'Papua New Guinea,New Zealand,Solomon Is.,Vanuatu,New Caledonia,Fiji'],
+  ['Mackenzie', 0, -115, 65, 'Canada#Mackenzie'],
+  ['Vancouver', 0, -115, 54.5, 'Canada#Vancouver'],
+  ['Labrador', 0, -70, 53.5, 'Canada#Labrador'],
+  ['Ottawa', 0, -90, 52, 'Canada#Ottawa'],
+  ['Nova York', 0, -87, 38, 'United States of America#Nova York'],
+  ['Califórnia', 0, -112, 41, 'United States of America#Califórnia'],
+  ['México', 0, -102, 23.5, 'Mexico,Guatemala,Belize,Honduras,El Salvador,Nicaragua,Costa Rica,Panama,Cuba,Haiti,Dominican Rep.,Jamaica,Puerto Rico,Bahamas,Trinidad and Tobago'],
+  ['Brasil', 1, -50, -10, 'Brazil'],
+  ['Argentina/Uruguai', 1, -64, -33, 'Argentina,Uruguay,Paraguay,Falkland Is.'],
+  ['Colômbia/Venezuela', 1, -68, 5.5, 'Colombia,Venezuela,Guyana,Suriname,Guiana Francesa'],
+  ['Peru/Bolívia/Chile', 1, -71, -13, 'Peru,Bolivia,Chile,Ecuador'],
+  ['Islândia', 2, -18.5, 65, 'Iceland'],
+  ['Inglaterra', 2, -3, 54, 'United Kingdom,Ireland'],
+  ['Suécia', 2, 16, 63, 'Norway,Sweden,Finland'],
+  ['Alemanha', 2, 10.5, 51.5, 'Germany,Netherlands,Belgium,Luxembourg,Switzerland,Austria,Czechia,Denmark'],
+  ['Espanha/Portugal/França/Itália', 2, -3.5, 41.5, 'Spain,Portugal,France,Italy'],
+  ['Polônia/Iugoslávia', 2, 22, 45.5, 'Poland,Slovakia,Hungary,Slovenia,Croatia,Bosnia and Herz.,Serbia,Montenegro,Kosovo,Albania,Macedonia,Greece,Bulgaria,Romania'],
+  ['Moscou', 2, 42, 57, 'Russia#Moscou,Estonia,Latvia,Lithuania,Belarus,Ukraine,Moldova'],
+  ['Argélia/Nigéria', 3, 1, 22, "Morocco,W. Sahara,Algeria,Tunisia,Mauritania,Mali,Niger,Nigeria,Senegal,Gambia,Guinea-Bissau,Guinea,Sierra Leone,Liberia,Côte d'Ivoire,Ghana,Togo,Benin,Burkina Faso"],
+  ['Egito', 3, 25, 27.5, 'Egypt,Libya'],
+  ['Congo', 3, 20, 0, 'Central African Rep.,Cameroon,Eq. Guinea,Gabon,Congo,Dem. Rep. Congo,Rwanda,Burundi'],
+  ['Sudão', 3, 34, 11, 'Chad,Sudan,S. Sudan,Ethiopia,Eritrea,Djibouti,Somalia,Somaliland,Kenya,Uganda,Tanzania'],
+  ['Madagascar', 3, 46.5, -19.5, 'Madagascar'],
+  ['África do Sul', 3, 24, -22, 'Angola,Zambia,Malawi,Mozambique,Zimbabwe,Botswana,Namibia,South Africa,Lesotho,eSwatini'],
+  ['Oriente Médio', 4, 45, 30, 'Turkey,Georgia,Armenia,Azerbaijan,Cyprus,N. Cyprus,Saudi Arabia,Yemen,Oman,United Arab Emirates,Qatar,Kuwait,Iraq,Syria,Jordan,Lebanon,Israel,Palestine,Iran'],
+  ['Aral', 4, 66, 45, 'Kazakhstan,Uzbekistan,Turkmenistan,Kyrgyzstan,Tajikistan,Afghanistan'],
+  ['Omsk', 4, 71, 60, 'Russia#Omsk'],
+  ['Dudinka', 4, 96, 64, 'Russia#Dudinka'],
+  ['Sibéria', 4, 126, 66, 'Russia#Sibéria'],
+  ['Tchita', 4, 115, 54.5, 'Russia#Tchita'],
+  ['Mongólia', 4, 103, 46.5, 'Mongolia'],
+  ['Vladivostok', 4, 155, 64, 'Russia#Vladivostok'],
+  ['China', 4, 104, 34, 'China,Taiwan,South Korea,North Korea'],
+  ['Índia', 4, 78, 23, 'India,Pakistan,Nepal,Bhutan,Bangladesh,Sri Lanka'],
+  ['Japão', 4, 138, 36.5, 'Japan'],
+  ['Vietnã', 4, 101, 16, 'Vietnam,Laos,Cambodia,Thailand,Myanmar,Malaysia#Vietnã'],
+  ['Bornéu', 5, 116, 2, 'Indonesia#Bornéu,Malaysia#Bornéu,Brunei,Philippines'],
+  ['Sumatra', 5, 101.5, -3, 'Indonesia#Sumatra,Timor-Leste'],
+  ['Nova Guiné', 5, 142, -5.5, 'Indonesia#Nova Guiné,Papua New Guinea,Solomon Is.,Vanuatu,New Caledonia,Fiji'],
+  ['Austrália', 5, 134, -25, 'Australia,New Zealand'],
 ];
+
+// Linhas que repartem os países grandes, em [longitude, latitude]. Cada área tira sua parte do que sobrou; a sem área fica com o resto.
+const CORTES = {
+  'United States of America': [
+    ['(Havaí, fora do mapa)', [[-180, 10], [-150, 10], [-150, 30], [-180, 30]]],
+    ['Alasca', [[-195, 50], [-129.5, 50], [-129.5, 75], [-195, 75]]],
+    ['Califórnia', [[-130, 55], [-100, 55], [-100, 46], [-101.5, 43], [-99.5, 40], [-102, 37], [-100.5, 34], [-102.5, 31.5], [-101, 28], [-101, 20], [-130, 20]]],
+    ['Nova York'],
+  ],
+  Canada: [
+    ['Mackenzie', [[-145, 60], [-95, 60], [-88, 59], [-80, 63.2], [-74, 63.1], [-70, 61.6], [-65, 61], [-58, 60.6], [-58, 86], [-145, 86]]],
+    ['Vancouver', [[-145, 60.5], [-102, 60.5], [-101, 57], [-103, 54], [-101, 51.5], [-102, 48], [-145, 45]]],
+    ['Labrador', [[-79.3, 64], [-79.3, 51.5], [-77.5, 49.5], [-79, 47.5], [-76.5, 45.8], [-74.5, 45], [-74.5, 40], [-50, 40], [-50, 64]]],
+    ['Ottawa'],
+  ],
+  Russia: [
+    ['Moscou', [[10, 35], [50, 35], [50, 49], [58, 49], [58.5, 52], [60, 55], [58.5, 58], [60, 62], [62, 65.5], [66, 68], [67, 70], [70, 74], [71, 83], [10, 83]]],
+    ['Omsk', [[50, 45], [88.5, 45], [88, 51], [89, 54], [86, 57], [86.5, 60], [82, 63], [83.5, 67], [79, 70], [80, 83], [50, 83]]],
+    ['Tchita', [[98, 45], [98.5, 52], [101, 55], [105, 57], [109, 57.5], [113, 60], [119, 59], [124, 60], [129, 57.5], [132, 55], [131.5, 51], [133, 45]]],
+    ['Dudinka', [[70, 45], [101, 45], [105, 57], [104, 60], [108, 63], [106, 67], [111, 71], [113, 74], [112, 83], [70, 83]]],
+    ['Sibéria', [[100, 57], [132, 55], [136, 58], [139, 61], [144, 62.5], [143, 66], [150, 69], [149, 83], [100, 83]]],
+    ['Vladivostok'],
+  ],
+  Malaysia: [['Vietnã', [[95, -5], [107, -5], [107, 10], [95, 10]]], ['Bornéu']],
+  Indonesia: [
+    ['Sumatra', [[90, 10], [106.9, 10], [106.9, -5], [116.5, -5.6], [118, -7.6], [128, -7.6], [128, -14], [90, -14]]],
+    ['Bornéu', [[106, 10], [125.5, 10], [125.5, -7], [106, -7]]],
+    ['Nova Guiné'],
+  ],
+};
 
 // Projeção de Miller, com a faixa da Europa e do Oriente Médio alargada para caberem as fichas.
 const OESTE = -170, LESTE = 192, NORTE = 81, SUL = -56, W = 1400;
-const larg = l => l + 17 * Math.tanh((l - 20) / 26);
+const larg = l => l + 30 * Math.tanh((l - 14) / 22);
 const miller = f => 1.25 * Math.log(Math.tan(Math.PI / 4 + .4 * f * Math.PI / 180)) * 180 / Math.PI;
 const esc = W / (larg(LESTE) - larg(OESTE));
 const H = Math.round((miller(NORTE) - miller(SUL)) * esc);
 const proj = ([l, f]) => [(larg(l) - larg(OESTE)) * esc, (miller(NORTE) - miller(Math.max(SUL - 4, Math.min(NORTE, f)))) * esc].map(n => +n.toFixed(1));
 
-const { scale: [sx, sy], translate: [tx, ty] } = mundo.transform;
-const lonDoAnel = anel => { const a = mundo.arcs[anel[0] < 0 ? ~anel[0] : anel[0]]; return a[0][0] * sx + tx; };
+// Rússia e Fiji cruzam a linha de data: os pontos que vêm como -180 continuam para o leste.
 const pedacos = {};
-for (const g of mundo.objects.countries.geometries)
-  for (const arcs of g.type === 'Polygon' ? [g.arcs] : g.arcs) {
-    const guiana = g.properties.name === 'France' && lonDoAnel(arcs[0]) < -20;
-    (pedacos[guiana ? 'Guiana Francesa' : g.properties.name] ??= []).push({ type: 'Polygon', arcs });
+for (const { properties: { name }, geometry: g } of feature(mundo, mundo.objects.countries).features)
+  for (const p of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) {
+    const guiana = name === 'France' && p[0][0][0] < -20, leste = name === 'Russia' || name === 'Fiji';
+    (pedacos[guiana ? 'Guiana Francesa' : name] ??= []).push(p.map(a => a.map(([l, f]) => [leste && l < -100 ? l + 360 : l, f])));
   }
-const usados = new Set();
-const regioes = DIVISAO.map(d => d[4].split(',').flatMap(n => { usados.add(n); return pedacos[n] ?? (console.warn('sem dados:', n), []); }));
+for (const [pais, areas] of Object.entries(CORTES)) {
+  let resto = pc.union(...pedacos[pais].map(p => [p]));
+  for (const [nome, area] of areas) {
+    pedacos[pais + '#' + nome] = area ? pc.intersection(resto, [area]) : resto;
+    if (area) resto = pc.difference(resto, [area]);
+  }
+}
+const usados = new Set(Object.keys(CORTES).flatMap(p => [p, p + '#' + CORTES[p][0][0]]));
+const regioes = DIVISAO.map(d => pc.union(...d[4].split(',').flatMap(n => { usados.add(n); return pedacos[n] ? [pedacos[n]] : (console.warn('sem dados:', n), []); })));
 console.warn('fora do mapa:', Object.keys(pedacos).filter(n => !usados.has(n)).join(', '));
 
-const caminhos = regioes.map((ps, i) => merge(mundo, ps).coordinates.map(aneis => {
-  // Rússia e Fiji cruzam a linha de data: os pontos que vêm como -180 continuam para o leste.
-  const leste = ['Rússia', 'Pacífico Sul'].includes(DIVISAO[i][0]);
-  return aneis.map(a => 'M' + a.slice(0, -1).map(([l, f]) => proj([leste && l < -100 ? l + 360 : l, f]).join(' ')).join('L') + 'Z').join('');
-}).join(''));
-const fronteiras = neighbors(regioes.map(ps => ({ type: 'MultiPolygon', arcs: ps.map(p => p.arcs) })))
-  .flatMap((v, a) => v.filter(b => b > a).map(b => [a, b]));
+// Restos menores que 2 px (pontas de recorte) não viram desenho.
+const area = a => Math.abs(a.reduce((s, [x, y], i) => { const [u, v] = a[(i + 1) % a.length]; return s + x * v - u * y; }, 0)) / 2;
+const aneis = regioes.map(r => r.flatMap(p => p.map(a => a.slice(0, -1).map(proj)).filter(a => area(a) > 2)));
+const caminhos = aneis.map(r => r.map(a => 'M' + a.map(p => p.join(' ')).join('L') + 'Z').join(''));
+
+// Vizinhos: territórios cujas bordas correm juntas por pelo menos 5 px.
+const bordas = aneis.map(r => {
+  const s = new Set();
+  for (const a of r) a.forEach(([x, y], i) => {
+    const [u, v] = a[(i + 1) % a.length], n = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) * 2));
+    for (let k = 0; k < n; k++) s.add(Math.round(x + (u - x) * k / n) + ',' + Math.round(y + (v - y) * k / n));
+  });
+  return s;
+});
+const fronteiras = DIVISAO.flatMap((_, a) => DIVISAO.flatMap((_, b) => b > a && [...bordas[a]].filter(p => bordas[b].has(p)).length >= 5 ? [[a, b]] : []));
 
 const mapa = { W, H, terras: DIVISAO.map(([n, c, l, f]) => [n, c, ...proj([l, f])]), fronteiras, caminhos };
 fs.writeFileSync(path.join(__dirname, 'mapa.js'), `// Gerado por gerar-mapa.js. Dados: Natural Earth, domínio público.\nconst MAPA = ${JSON.stringify(mapa)};\nif (typeof module !== 'undefined') module.exports = MAPA;\n`);

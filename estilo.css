@@ -14,7 +14,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #topo{display:flex;gap:10px;align-items:stretch;padding:10px 14px;background:var(--fundo);z-index:3}
 #jogadores{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;flex:1}
 .jog{background:var(--papel);border-radius:3px;padding:6px 10px;display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:center;transition:transform .3s,box-shadow .3s;opacity:.85}
-.jog.vez{transform:translateY(4px) scale(1.03);opacity:1;box-shadow:0 0 0 4px var(--c),0 8px 14px #0003}
+.jog.vez{transform:translateY(4px) scale(1.03);opacity:1;box-shadow:0 0 0 4px var(--c),0 0 0 6px #e8e0cc66}
 .jog.vez svg{animation:pula .9s ease-in-out infinite alternate}
 .jog svg{width:30px;height:30px;grid-row:span 2}
 .jog strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -33,9 +33,10 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 .leg i{display:inline-block;width:14px;height:14px;margin:0 6px 0 0;vertical-align:-2px;background:#c9a24a}.leg i.falta{background:#a5301c}.leg i+i,.leg .tenho:not(:first-child){margin-left:14px}
 .prog{display:grid;grid-template-columns:1fr auto;gap:4px 10px}.prog progress{grid-column:1/-1;width:100%;height:12px;accent-color:#c9a24a}
 
+#trocas{margin-top:12px}#trocas ol{list-style:none;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:0;margin:6px 0}#trocas li{display:grid;justify-items:center;padding:6px 0;background:#141817;border-radius:3px;font-weight:700;font-size:20px;line-height:1.15}#trocas li:first-child{background:#c9a24a;color:var(--preto)}#trocas small{font-size:13px;font-weight:500}#trocas p{margin:0;font-size:14px}
 #mao{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin:12px 0}
 .carta{display:grid;justify-items:center;gap:6px;background:#141817;border:3px solid #4a5650;padding:10px 8px;min-height:176px;align-content:space-between}
-#trocar{position:sticky;bottom:0;width:100%}
+#trocar{position:sticky;bottom:0;width:100%}#trocar:disabled{opacity:1;background:#57503c;color:#b5ad98}
 .carta[aria-pressed=true]{border-color:#c9a24a;background:#3a3220;transform:translateY(-4px)}
 .carta small{font-size:13px}.carta .silhueta{width:100%;height:54px}.carta .silhueta path{fill:#6d7b74}
 .carta .simb{width:38px;height:38px;fill:none;stroke:#e8e0cc;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
@@ -43,7 +44,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #mapa{container-type:size;flex:1;position:relative;overflow:hidden;min-height:0;background:radial-gradient(ellipse at 50% 45%,#2a3835,var(--mar) 60%,#111817)}
 #rolo{position:absolute;inset:0;overflow:auto;display:grid;align-items:safe center;justify-content:safe center;scrollbar-width:thin}
 /* Nunca menor que 1000px: em tela pequena o mapa rola em vez de encolher. */
-#svg{width:max(1000px,min(100cqw,232cqh),min(190cqh,1500px));aspect-ratio:1400/601;display:block;user-select:none;-webkit-user-select:none}
+#svg{width:max(1000px,min(100cqw,248cqh),min(190cqh,1500px));aspect-ratio:1400/564;display:block;user-select:none;-webkit-user-select:none}
 .espuma{fill:none;stroke:#7f918b;stroke-width:2;stroke-linecap:round;opacity:.3;animation:mareja 5s ease-in-out infinite alternate}
 .grade{fill:none;stroke:#8fa39c;stroke-width:1;opacity:.12}
 .raso{animation:raso 4s ease-in-out infinite alternate}
@@ -63,7 +64,12 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 .marca .num{font:400 21px "Black Ops One","Barlow Semi Condensed",sans-serif;fill:var(--preto);text-anchor:middle;dominant-baseline:central}
 .marca .nm{font:700 13px "Barlow Semi Condensed",sans-serif;fill:#f3ecd9;stroke:var(--preto);stroke-width:3.5;paint-order:stroke;stroke-linejoin:round;text-anchor:middle}
 .marca.missao .nm{fill:#ffcf5a}
-.cont{font:400 17px "Black Ops One","Barlow Semi Condensed",sans-serif;fill:#8ea69d;text-anchor:middle;pointer-events:none}
+.cont{font:400 17px "Black Ops One","Barlow Semi Condensed",sans-serif;fill:#8ea69d;text-anchor:middle;cursor:help;outline:0}
+.cont:hover,.cont:focus-visible{fill:#ffcf5a}
+.terra,.marca{transition:opacity .25s}
+.mostraCont .terra:not(.doCont),.mostraCont .marca:not(.doCont){opacity:.15}
+.mostraCont .doCont{opacity:1}
+.mostraCont .terra.doCont path.chao{stroke:#ffcf5a;stroke-width:3;animation:acende .6s ease-in-out infinite alternate}
 .ficha{transform:scale(.72);transform-box:fill-box;transform-origin:center}
 .ficha .fundo{fill:#e8e0cc;stroke:var(--preto);stroke-width:4}
 .fumaca{animation:fumaca 3s ease-out infinite;transform-box:fill-box;transform-origin:center}
@@ -118,6 +124,7 @@ details summary{cursor:pointer;min-height:32px;font-weight:700}details li{margin
 @keyframes mareja{to{transform:translateX(26px);opacity:.12}}
 @keyframes raso{from{opacity:.65}to{opacity:1}}
 @keyframes corre{to{stroke-dashoffset:-12}}
+@keyframes acende{to{filter:brightness(1.45)}}
 @keyframes pisca{to{opacity:.55}}
 @keyframes fumaca{from{transform:none;opacity:.9}to{transform:translate(9px,-26px) scale(2.2);opacity:0}}
 @keyframes fogo{from{transform:scale(1,.8)}to{transform:scale(.85,1.15)}}

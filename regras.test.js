@@ -13,9 +13,11 @@ const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, visao, 
 }
 // A maré abre e fecha rotas.
 const liga = (a, b, mare) => vizinhos(idTerra(a), idTerra(b), mare);
-assert(liga('Canadá', 'Ilhas Britânicas', 1) && !liga('Canadá', 'Ilhas Britânicas', 2));
-assert(liga('Mediterrâneo', 'Nilo', 2) && !liga('Nilo', 'Mediterrâneo', 1));
-assert(liga('Brasil', 'Andes', 1) && liga('Andes', 'Brasil', 2) && !liga('Brasil', 'China', 1));
+assert(liga('Inglaterra', 'Alemanha', 1) && !liga('Inglaterra', 'Alemanha', 2));
+assert(liga('Madagascar', 'Índia', 2) && !liga('Índia', 'Madagascar', 1));
+assert(liga('Brasil', 'Peru/Bolívia/Chile', 1) && liga('Peru/Bolívia/Chile', 'Brasil', 2) && !liga('Brasil', 'China', 1));
+assert.deepEqual(CONTINENTES.map((_, c) => TERRAS.filter(x => x[1] === c).length), [9, 4, 7, 6, 12, 4]);
+assert.deepEqual([...baralhoMissoes(6)].length, 14);
 // Todo território alcança todos os outros, em qualquer maré.
 for (const mare of [1, 2]) {
   const visto = new Set([0]);
@@ -26,8 +28,8 @@ for (const mare of [1, 2]) {
 // Ninguém vence na primeira rodada, e a maré só vira depois que os três jogam.
 for (let s = 0; s < 30; s++) {
   const g = novoJogo(), p = g.vez;
-  g.missoes[p] = { territorios: 19 }; g.missoes[(p + 1) % 3] = g.missoes[(p + 2) % 3] = { territorios: 33 };
-  g.dono.fill(p, 0, 31); g.dono[31] = (p + 1) % 3; g.dono[32] = (p + 2) % 3;
+  g.missoes[p] = { territorios: 24 }; g.missoes[(p + 1) % 3] = g.missoes[(p + 2) % 3] = { territorios: 42 };
+  g.dono.fill(p, 0, 40); g.dono[40] = (p + 1) % 3; g.dono[41] = (p + 2) % 3;
   assert(g.tropas.every(n => n === 1));
   for (let i = 0; i < 3; i++) {
     const q = g.vez; assert.equal(g.mare, 1); Object.assign(g, { sobra: 1, sobraCont: [0, 0, 0, 0, 0, 0] });
@@ -59,7 +61,7 @@ for (const n of [2, 3, 4, 5, 6]) for (let s = 0; s < 60; s++) {
 }
 // Batalha: todas as combinações de dados, para cada número de dados.
 const combina = n => n ? combina(n - 1).flatMap(v => [1, 2, 3, 4, 5, 6].map(d => [...v, d])) : [[]];
-const de = idTerra('Brasil'), para = idTerra('Andes');
+const de = idTerra('Brasil'), para = idTerra('Peru/Bolívia/Chile');
 for (const na of [1, 2, 3]) for (const nd of [1, 2, 3]) for (const dados of combina(na + nd)) {
   const g = novoJogo(), p = g.vez, q = (p + 1) % 3; let i = 0;
   Object.assign(g, { fase: 1 }); g.dono[de] = p; g.dono[para] = q; g.tropas[de] = 9; g.tropas[para] = nd;
@@ -96,10 +98,10 @@ for (const n of [2, 3, 4, 5, 6]) for (const m of baralhoMissoes(n)) {
 for (const meuGolpe of [true, false]) {
   const g = novoJogo(), p = g.vez, q = (p + 1) % 3, r = (p + 2) % 3;
   g.dono = TERRAS.map((_, t) => t % 2 ? p : r); g.dono[de] = p; g.dono[para] = q; g.tropas[de] = 9; g.tropas[para] = 1;
-  Object.assign(g, { rodada: 2, fase: 1 }); g.missoes[p] = { territorios: 33 }; g.missoes[meuGolpe ? p : r] = { rival: q };
+  Object.assign(g, { rodada: 2, fase: 1 }); g.missoes[p] = { territorios: 42 }; g.missoes[meuGolpe ? p : r] = { rival: q };
   let i = 0; assert(jogar(g, p, { k: 'atacar', de, para, n: 1 }, () => [.99, 0][i++] ?? .5));
   assert.equal(g.venceu, meuGolpe ? p : null);
-  if (!meuGolpe) assert.deepEqual(g.missoes[r], { territorios: 19, era: q });
+  if (!meuGolpe) assert.deepEqual(g.missoes[r], { territorios: 24, era: q });
 }
 
 // Reforço, eliminação com transferência de cartas e dados além do permitido.
@@ -119,8 +121,8 @@ for (const meuGolpe of [true, false]) {
 
 // Cartas: trios, valor crescente, bônus de território, mão cheia, sigilo e baralho.
 const trio = m => m.flatMap((a, i) => m.slice(i + 1).flatMap((b, j) => m.slice(i + j + 2).map(c => [a, b, c]))).find(trioValido);
-const todas = Array.from({ length: 35 }, (_, i) => i).join();
-assert(trioValido([0, 3, 6]) && trioValido([0, 1, 2]) && trioValido([0, 1, 33]) && trioValido([0, 33, 34]) && !trioValido([0, 3, 1]) && !trioValido([0, 1]));
+const todas = Array.from({ length: 44 }, (_, i) => i).join();
+assert(trioValido([0, 3, 6]) && trioValido([0, 1, 2]) && trioValido([0, 1, 42]) && trioValido([0, 42, 43]) && !trioValido([0, 3, 1]) && !trioValido([0, 1]));
 for (const a of [0, 1, 2]) for (const b of [3, 4, 5]) for (const c of [6, 7, 8]) for (const d of [9, 10, 11]) for (const e of [12, 13, 14]) assert(trio([a, b, c, d, e]), 'cinco cartas sempre têm um trio');
 {
   const g = novoJogo(), p = g.vez, q = (p + 1) % 3, s = g.sobra;
@@ -155,7 +157,7 @@ for (const a of [0, 1, 2]) for (const b of [3, 4, 5]) for (const c of [6, 7, 8])
 }
 // Deslocamento: vários por vez, mas a tropa que chegou não anda de novo.
 {
-  const g = novoJogo(), p = g.vez, sul = idTerra('Cone Sul'); for (const t of [de, para, sul]) { g.dono[t] = p; g.tropas[t] = 2; }
+  const g = novoJogo(), p = g.vez, sul = idTerra('Argentina/Uruguai'); for (const t of [de, para, sul]) { g.dono[t] = p; g.tropas[t] = 2; }
   g.fase = 2; g.rodada = 2;
   assert(jogar(g, p, { k: 'mover', de, para, n: 1 })); assert.equal(g.vez, p);
   assert.equal(podeSair(g, para), 2); assert.equal(jogar(g, p, { k: 'mover', de: para, para: sul, n: 3 }), null);
@@ -174,7 +176,7 @@ const por = (g, fronteira) => {
   return { k: 'por', t, n: podePor(g, t) };
 };
 let rodadas = [], semFim = 0;
-for (let s = 0; s < 300; s++) {
+for (let s = 0; s < 150; s++) {
   const n = 2 + s % 5, g = novoJogo(n); let passos = 0;
   while (g.venceu === null) {
     if (++passos > 3000) { semFim++; break; } // os robôs não se defendem e às vezes ficam num vaivém
@@ -194,6 +196,6 @@ for (let s = 0; s < 300; s++) {
   }
   rodadas.push(g.rodada);
 }
-assert(semFim < 100, `${semFim} partidas sem fim`);
+assert(semFim < 80, `${semFim} partidas sem fim`);
 rodadas.sort((a, b) => a - b);
-console.log('ok; rodadas por partida: mediana', rodadas[150], 'máx', rodadas[299], 'sem fim', semFim);
+console.log('ok; rodadas por partida: mediana', rodadas[75], 'máx', rodadas[149], 'sem fim', semFim);

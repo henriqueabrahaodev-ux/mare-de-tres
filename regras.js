@@ -2,8 +2,8 @@
 const mapa = typeof MAPA !== 'undefined' ? MAPA : require('./mapa.js');
 const TERRAS = mapa.terras; // [nome, continente, x, y]
 const CONTINENTES = [
-  { nome: 'América do Norte', bonus: 4 }, { nome: 'América do Sul', bonus: 3 }, { nome: 'Europa', bonus: 4 },
-  { nome: 'África', bonus: 5 }, { nome: 'Ásia', bonus: 8 }, { nome: 'Oceania', bonus: 2 },
+  { nome: 'América do Norte', bonus: 5 }, { nome: 'América do Sul', bonus: 2 }, { nome: 'Europa', bonus: 5 },
+  { nome: 'África', bonus: 3 }, { nome: 'Ásia', bonus: 7 }, { nome: 'Oceania', bonus: 2 },
 ];
 const idTerra = nome => {
   const i = TERRAS.findIndex(t => t[0] === nome);
@@ -12,37 +12,41 @@ const idTerra = nome => {
 };
 // [de, para, maré]: 0 = sempre aberta, 1 = só na maré alta, 2 = só na maré baixa
 const ROTAS = [
-  ['Groenlândia', 'Canadá', 0], ['Groenlândia', 'Nórdicos', 0], ['Ilhas Britânicas', 'Europa Ocidental', 0], ['Ilhas Britânicas', 'Nórdicos', 0],
-  ['Europa Ocidental', 'Magrebe', 0], ['Brasil', 'África Ocidental', 0], ['Arábia', 'Chifre da África', 0], ['Austrália', 'Insulíndia', 0],
-  ['Austrália', 'Pacífico Sul', 0], ['Rússia', 'Estados Unidos', 0],
-  ['Canadá', 'Ilhas Britânicas', 1], ['Cone Sul', 'África Austral', 1], ['Índia', 'Chifre da África', 1], ['Extremo Oriente', 'Pacífico Sul', 1],
-  ['Caribe', 'Magrebe', 2], ['Mediterrâneo', 'Nilo', 2], ['África Austral', 'Austrália', 2], ['Extremo Oriente', 'Estados Unidos', 2],
+  ['Alasca', 'Vladivostok', 0], ['Groenlândia', 'Labrador', 0], ['Groenlândia', 'Islândia', 0], ['Islândia', 'Inglaterra', 0],
+  ['Inglaterra', 'Suécia', 0], ['Inglaterra', 'Espanha/Portugal/França/Itália', 0], ['Suécia', 'Alemanha', 0],
+  ['Espanha/Portugal/França/Itália', 'Argélia/Nigéria', 0], ['Brasil', 'Argélia/Nigéria', 0], ['Sudão', 'Oriente Médio', 0],
+  ['Sudão', 'Madagascar', 0], ['África do Sul', 'Madagascar', 0], ['Japão', 'Vladivostok', 0], ['Japão', 'China', 0],
+  ['Índia', 'Sumatra', 0], ['Vietnã', 'Bornéu', 0], ['Sumatra', 'Bornéu', 0], ['Bornéu', 'Nova Guiné', 0], ['Sumatra', 'Austrália', 0], ['Nova Guiné', 'Austrália', 0],
+  ['Inglaterra', 'Alemanha', 1], ['Argentina/Uruguai', 'África do Sul', 1], ['Japão', 'Nova Guiné', 1],
+  ['Espanha/Portugal/França/Itália', 'Egito', 2], ['Madagascar', 'Índia', 2], ['Japão', 'Califórnia', 2],
 ].map(([a, b, m]) => [idTerra(a), idTerra(b), m]);
 // Continentes: 0 América do Norte, 1 América do Sul, 2 Europa, 3 África, 4 Ásia, 5 Oceania.
 const MISSOES = [
-  { continentes: [2, 3] }, { continentes: [0, 3] }, { continentes: [4, 5] }, { continentes: [0, 1, 5] },
-  { continentes: [1, 3], mais1: true }, { continentes: [0, 2], mais1: true },
+  { continentes: [2, 5], mais1: true }, { continentes: [4, 1] }, { continentes: [2, 1], mais1: true },
+  { continentes: [4, 3] }, { continentes: [0, 3] }, { continentes: [0, 5] },
 ];
-// [territórios, territórios com 2 tropas ou mais], por número de jogadores.
-const DOMINIO = { 2: [24, 21], 3: [19, 16], 4: [17, 14], 5: [15, 13], 6: [14, 12] };
-const baralhoMissoes = n => [...MISSOES, { territorios: DOMINIO[n][0] }, { territorios: DOMINIO[n][1], tropas: 2 },
+const NOMES_CORES = ['vermelho', 'amarelo', 'azul', 'verde', 'preto', 'branco'];
+// Territórios a dominar, e quantos no objetivo que pede 2 tropas em cada. No duelo cada um já começa com 21.
+const dominio = n => n === 2 ? [28, 26] : [24, 18];
+// As cartas de eliminação são só das cores em jogo; no duelo ficam de fora, pois seria tomar o mapa inteiro.
+const baralhoMissoes = n => [...MISSOES, { territorios: dominio(n)[0] }, { territorios: dominio(n)[1], tropas: 2 },
   ...n > 2 ? Array.from({ length: n }, (_, rival) => ({ rival })) : []];
 const MIN_JOGADORES = 2, MAX_JOGADORES = 6;
 // No duelo, quem joga depois recebe tropas a mais na primeira vez, para compensar.
 const COMPENSA_DUELO = 8;
 const MAX_CARTAS = 5, BONUS_CARTA = 2;
 
-// Cartas: 0 a 32 são territórios, cada um com um símbolo; as duas últimas são curingas.
+// Cartas: 0 a 41 são territórios, cada um com um símbolo; as duas últimas são curingas.
 const SIMBOLOS = ['Âncora', 'Engrenagem', 'Raio'], CURINGAS = 2;
 const simbolo = c => c < TERRAS.length ? c % 3 : null;
-const valorTroca = g => 4 + 2 * g.trocas;
+const valorTroca = (g, depois = 0) => 4 + 2 * (g.trocas + depois);
 function trioValido(cs) {
   const s = cs.map(simbolo).filter(x => x !== null), tipos = new Set(s).size;
   return cs.length === 3 && (s.length < 3 || tipos === 1 || tipos === 3);
 }
 
 const juntar = v => v.length > 1 ? v.slice(0, -1).join(', ') + ' e ' + v.at(-1) : v[0];
-const textoMissao = (m, nomes) => m.rival !== undefined ? `Eliminar ${nomes[m.rival]}`
+const textoMissao = (m, nomes) => m.rival !== undefined ? `Eliminar o exército ${NOMES_CORES[m.rival]} (${nomes[m.rival]})`
   : m.continentes ? `Conquistar ${juntar([...m.continentes.map(c => 'a ' + CONTINENTES[c].nome), ...m.mais1 ? ['mais um continente à sua escolha'] : []])}`
   : `Dominar ${m.territorios} territórios${m.tropas ? ` com pelo menos ${m.tropas} tropas em cada um` : ''}`;
 
@@ -164,7 +168,7 @@ function jogar(g, p, a, rnd = Math.random) {
         g.cartas[p].push(...ganhas.splice(0, Math.max(0, MAX_CARTAS - g.cartas[p].length)));
         g.descarte.push(...ganhas); g.cartas[alvo] = [];
         // Quem perdeu o rival para outra pessoa passa a ter um objetivo de territórios.
-        g.missoes = g.missoes.map((m, i) => i !== p && m.rival === alvo ? { territorios: DOMINIO[g.missoes.length][0], era: alvo } : m);
+        g.missoes = g.missoes.map((m, i) => i !== p && m.rival === alvo ? { territorios: dominio(g.missoes.length)[0], era: alvo } : m);
         ev.push({ k: 'eliminado', p, alvo });
       }
     }
