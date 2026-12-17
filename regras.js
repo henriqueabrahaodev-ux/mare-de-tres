@@ -10,16 +10,7 @@ const idTerra = nome => {
   if (i < 0) throw new Error('Território inexistente: ' + nome);
   return i;
 };
-// [de, para, maré]: 0 = sempre aberta, 1 = só na maré alta, 2 = só na maré baixa
-const ROTAS = [
-  ['Alasca', 'Vladivostok', 0], ['Groenlândia', 'Labrador', 0], ['Groenlândia', 'Mackenzie', 0], ['Groenlândia', 'Islândia', 0], ['Islândia', 'Inglaterra', 0],
-  ['Inglaterra', 'Suécia', 0], ['Inglaterra', 'Espanha/Portugal/França/Itália', 0], ['Suécia', 'Alemanha', 0],
-  ['Espanha/Portugal/França/Itália', 'Argélia/Nigéria', 0], ['Brasil', 'Argélia/Nigéria', 0], ['Sudão', 'Oriente Médio', 0],
-  ['Sudão', 'Madagascar', 0], ['África do Sul', 'Madagascar', 0], ['Japão', 'Vladivostok', 0], ['Japão', 'China', 0],
-  ['Índia', 'Sumatra', 0], ['Vietnã', 'Bornéu', 0], ['Sumatra', 'Bornéu', 0], ['Bornéu', 'Nova Guiné', 0], ['Sumatra', 'Austrália', 0], ['Nova Guiné', 'Austrália', 0],
-  ['Inglaterra', 'Alemanha', 1], ['Argentina/Uruguai', 'África do Sul', 1], ['Japão', 'Nova Guiné', 1],
-  ['Espanha/Portugal/França/Itália', 'Egito', 2], ['Madagascar', 'Índia', 2], ['Japão', 'Califórnia', 2],
-].map(([a, b, m]) => [idTerra(a), idTerra(b), m]);
+const ROTAS = mapa.rotas; // ligações pelo mar: [de, para, traçado]
 // Continentes: 0 América do Norte, 1 América do Sul, 2 Europa, 3 África, 4 Ásia, 5 Oceania.
 const MISSOES = [
   { continentes: [2, 5], mais1: true }, { continentes: [4, 1] }, { continentes: [2, 1], mais1: true },
@@ -51,8 +42,7 @@ const textoMissao = (m, nomes) => m.rival !== undefined ? `Eliminar o exército 
   : `Dominar ${m.territorios} territórios${m.tropas ? ` com pelo menos ${m.tropas} tropas em cada um` : ''}`;
 
 const par = (p, q, a, b) => p === a && q === b || p === b && q === a;
-const vizinhos = (a, b, mare) => mapa.fronteiras.some(([p, q]) => par(p, q, a, b)) ||
-  ROTAS.some(([p, q, m]) => (m === 0 || m === mare) && par(p, q, a, b));
+const vizinhos = (a, b) => [...mapa.fronteiras, ...ROTAS].some(([p, q]) => par(p, q, a, b));
 const terrasDe = (g, p) => g.dono.flatMap((d, t) => d === p ? [t] : []);
 const temContinente = (g, p, i) => TERRAS.every((t, k) => t[1] !== i || g.dono[k] === p);
 const detalheReforco = (g, p) => {
@@ -86,7 +76,7 @@ function novoJogo(n = 3, rnd = Math.random) {
     hist: [], est: cada(() => ({ conquistas: 0, causadas: 0, sofridas: 0 })),
     cartas: cada(() => []), descarte: [], trocas: 0, chegaram: TERRAS.map(() => 0),
     baralho: embaralhar(Array.from({ length: TERRAS.length + CURINGAS }, (_, i) => i), rnd),
-    vez: inicio, inicio, fase: 0, mare: 1, rodada: 1, sobra: 0, conquistou: false, ocupar: null, venceu: null,
+    vez: inicio, inicio, fase: 0, rodada: 1, sobra: 0, conquistou: false, ocupar: null, venceu: null,
   };
   Object.assign(g, reforco(g, g.vez));
   return g;
@@ -115,7 +105,7 @@ function passarVez(g, rnd = Math.random) {
   let n = p;
   do n = (n + 1) % total; while (!terrasDe(g, n).length);
   const ordem = j => (j - g.inicio + total) % total; // a rodada fecha quando a vez volta a quem começou
-  if (ordem(n) <= ordem(p)) { g.rodada++; g.mare = 3 - g.mare; ev.push({ k: 'mare', mare: g.mare }); }
+  if (ordem(n) <= ordem(p)) g.rodada++;
   Object.assign(g, { vez: n, fase: 0, conquistou: false, ocupar: null, ...reforco(g, n), chegaram: TERRAS.map(() => 0) });
   if (total === 2 && g.rodada === 1) g.sobra += COMPENSA_DUELO;
   ev.push({ k: 'vez', p: n });
@@ -152,7 +142,7 @@ function jogar(g, p, a, rnd = Math.random) {
     ev.push({ k: 'troca', p, n, bonus });
   } else if (a.k === 'atacar') {
     const { de, para } = a;
-    if (g.fase !== 1 || !meu(de) || !Number.isInteger(para) || !TERRAS[para] || meu(para) || !vizinhos(de, para, g.mare) || g.tropas[de] < 2) return null;
+    if (g.fase !== 1 || !meu(de) || !Number.isInteger(para) || !TERRAS[para] || meu(para) || !vizinhos(de, para) || g.tropas[de] < 2) return null;
     if (a.n !== undefined && !qtd(a.n, 1, Math.min(3, g.tropas[de] - 1))) return null;
     const rola = n => Array.from({ length: n }, () => 1 + Math.floor(rnd() * 6)).sort((x, y) => y - x);
     const e = { k: 'batalha', p, alvo: g.dono[para], de, para, pa: 0, pd: 0, rolagens: 0, venceu: false };
@@ -190,7 +180,7 @@ function jogar(g, p, a, rnd = Math.random) {
     if (g.fase !== 1) return null;
     g.fase = 2;
   } else if (a.k === 'mover') {
-    if (g.fase !== 2 || !meu(a.de) || !meu(a.para) || !vizinhos(a.de, a.para, g.mare) || !qtd(a.n, 1, podeSair(g, a.de))) return null;
+    if (g.fase !== 2 || !meu(a.de) || !meu(a.para) || !vizinhos(a.de, a.para) || !qtd(a.n, 1, podeSair(g, a.de))) return null;
     g.chegaram[a.para] += a.n;
     g.tropas[a.de] -= a.n; g.tropas[a.para] += a.n;
     ev.push({ k: 'mover', p, de: a.de, para: a.para, n: a.n });

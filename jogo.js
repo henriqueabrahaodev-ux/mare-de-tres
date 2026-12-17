@@ -29,11 +29,11 @@ function linhasNome(n) {
 const svg = $('#svg');
 const pos = t => [TERRAS[t][2], TERRAS[t][3]];
 
-// Trechos de uma viagem; as do Pacífico saem por um lado do mapa e voltam pelo outro.
-const PACIFICO = ['Alasca-Vladivostok', 'Japão-Califórnia'].map(s => s.split('-').map(idTerra).sort().join());
+// Trechos de uma viagem; a do Pacífico sai por um lado do mapa e volta pelo outro.
+const PACIFICO = [idTerra('Alasca'), idTerra('Vladivostok')];
 function trechos(a, b) {
   const p = pos(a), q = pos(b);
-  if (!PACIFICO.includes([a, b].sort().join())) return [[p, q]];
+  if (!PACIFICO.includes(a) || !PACIFICO.includes(b)) return [[p, q]];
   const y = (p[1] + q[1]) / 2, [sai, volta] = p[0] > q[0] ? [MAPA.W + 20, -20] : [-20, MAPA.W + 20];
   return [[p, [sai, y]], [[volta, y], q]];
 }
@@ -42,8 +42,8 @@ function desenharMapa() {
   const { W, H, caminhos } = MAPA;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.setProperty('--prop', W / H);
   const ondas = Array.from({ length: 44 }, (_, i) => `<path class="espuma" style="animation-delay:${-i * .7}s" d="M${(i * 397) % W} ${(i * 211) % H}q9-9 18 0t18 0"/>`).join('');
-  const rotas = ROTAS.map(([a, b]) => '<path class="rota" d="' + trechos(a, b).map(([[x, y], [u, v]]) =>
-    `M${x} ${y}Q${(x + u) / 2 + (v - y) * .1} ${(y + v) / 2 - (u - x) * .1} ${u} ${v}`).join('') + '"/>').join('');
+  const rotas = ROTAS.map(([, , x, y, cx, cy, u, v]) => `<path class="rota" d="${Math.abs(u - x) > W / 2 ? `M${x} ${y}H-20M${W + 20} ${v}H${u}` : `M${x} ${y}Q${cx} ${cy} ${u} ${v}`}"/>`).join('');
+  const portos = ROTAS.map(([, , x, y, , , u, v]) => `<circle cx="${x}" cy="${y}" r="4"/><circle cx="${u}" cy="${v}" r="4"/>`).join('');
   const camada = (cl, extra = '') => `<g class="${cl}" ${extra}>${caminhos.map(d => `<path d="${d}"/>`).join('')}</g>`;
   const terras = TERRAS.map((_, t) => `<g class="terra" data-t="${t}" role="button" tabindex="0"><path class="chao" d="${caminhos[t]}" fill="#4d5550"/></g>`).join('');
   const nomesCont = MAPA.rotulos.map(([x, y], i) =>
@@ -51,7 +51,7 @@ function desenharMapa() {
   const fichas = TERRAS.map(([nome, , x, y], t) => `<g class="marca" data-m="${t}" transform="translate(${x} ${y})"><g class="salto"><g class="ficha"></g><text class="num"></text></g><text class="nm">${linhasNome(nome)}</text></g>`).join('');
   const grade = Array.from({ length: 13 }, (_, i) => `M${i * W / 12} 0V${H}`).join('') + Array.from({ length: 7 }, (_, i) => `M0 ${i * H / 6}H${W}`).join('');
   svg.innerHTML = `<path class="grade" d="${grade}"/>${ondas}
-    ${camada('raso')}<g id="rotas">${rotas}</g>${camada('penha', 'transform="translate(0 6)"')}${terras}<g id="barcos" pointer-events="none"></g>${nomesCont}<g id="fichas">${fichas}</g>`;
+    ${camada('raso')}<g id="rotas">${rotas}</g>${camada('penha', 'transform="translate(0 6)"')}${terras}<g class="porto">${portos}</g><g id="barcos" pointer-events="none"></g>${nomesCont}<g id="fichas">${fichas}</g>`;
 }
 const marcaEl = t => svg.querySelector(`[data-m="${t}"]`);
 // No celular o mapa é mais largo que a tela: leva a rolagem até o lugar da ação.
@@ -183,10 +183,6 @@ async function animar(e, g) {
   } else if (e.k === 'mover') {
     await velejar(e.de, e.para, e.p);
     pintarTerra(e.de, e.p, g.tropas[e.de]); pintarTerra(e.para, e.p, g.tropas[e.para]); saltar(e.para);
-  } else if (e.k === 'mare') {
-    som('mare'); anima($('#onda'), [{ transform: 'none' }, { transform: 'translateX(310%)' }], 1900);
-    await espera(350); pintarRotas(e.mare);
-    await faixa(e.mare === 1 ? 'A maré subiu!' : 'A maré baixou!', '#31443f', 1500);
   } else if (e.k === 'tempo') {
     await faixa(e.p === E.seat ? 'Seu tempo acabou!' : `O tempo de ${nome(e.p)} acabou!`, '#0a0d0c', 1300);
   } else if (e.k === 'vez') {
@@ -220,7 +216,6 @@ function som(tipo) {
   if (tipo === 'explosao') ruido(0, 1.1, 260, .9);
   else if (tipo === 'dados') [0, .12, .22, .4, .6, .75].forEach(s => ruido(s, .05, 3200, .25));
   else if (tipo === 'navio') tom(0, .8, 62, .12);
-  else if (tipo === 'mare') ruido(0, 1.8, 600, .3);
   else if (tipo === 'corneta') [[0, 147], [.22, 147], [.4, 196]].forEach(([s, f]) => tom(s, .5, f, .07));
 }
 
@@ -275,7 +270,6 @@ function agir(a) {
   enviar({ t: 'acao', a });
 }
 
-function pintarRotas(mare) { [...$('#rotas').children].forEach((r, i) => r.classList.toggle('fechada', ROTAS[i][2] !== 0 && ROTAS[i][2] !== mare)); }
 function pintarTopo() {
   const g = E.g;
   $('#jogadores').style.setProperty('--n', E.jogadores.length); $('#topo').classList.toggle('muitos', E.jogadores.length > 3);
@@ -284,10 +278,10 @@ function pintarTopo() {
     return `<div class="jog ${g.vez === p ? 'vez' : ''} ${p === E.seat ? 'eu' : ''} ${j.on && t.length ? '' : 'fora'}" style="--c:${CORES[p]}">${brasao(p)}<strong>${esc(j.nome)}${p === E.seat ? '<span> (você)</span>' : ''}</strong>
       <small>${!t.length ? 'eliminado' : j.on ? `${t.length} terras<span class="mais">, ${t.reduce((s, k) => s + g.tropas[k], 0)} tropas, ${g.cartas[p].length} carta${g.cartas[p].length === 1 ? '' : 's'}</span>` : 'desconectado'}</small></div>`;
   }).join('');
-  $('#mare').innerHTML = `<b>Maré ${g.mare === 1 ? 'alta' : 'baixa'}</b> <span>rodada ${Number(g.rodada)}</span>`;
+  $('#rodada').innerHTML = `Rodada <b>${Number(g.rodada)}</b>`;
 }
 const textoReforco = d => `${d.terras} territórios ÷ 2 = ${Math.floor(d.terras / 2)}${d.base > Math.floor(d.terras / 2) ? `, mínimo ${d.base}` : ''}${d.continentes.map(c => `, ${c.nome} +${c.bonus}`).join('')}`;
-const alcance = (de, meus) => TERRAS.flatMap((_, t) => (E.g.dono[t] === E.seat) === meus && vizinhos(de, t, E.g.mare) ? [t] : []);
+const alcance = (de, meus) => TERRAS.flatMap((_, t) => (E.g.dono[t] === E.seat) === meus && vizinhos(de, t) ? [t] : []);
 const faixaN = (min, max) => {
   const v = Math.max(min, Math.min(max, escolha ?? max));
   return `<input type="range" id="qtd" min="${min}" max="${max}" value="${v}" aria-label="Quantidade de tropas"><output>${v}</output>`;
@@ -299,7 +293,7 @@ function pintar() {
   if (!E.g) return pintarSala();
   const g = E.g, eu = E.seat, minha = minhaVez(), foco = { ...document.activeElement?.dataset };
   TERRAS.forEach((_, t) => pintarTerra(t, g.dono[t], g.tropas[t]));
-  pintarRotas(g.mare); pintarTopo();
+  pintarTopo();
   const alvos = minha && sel !== null && !g.ocupar && g.fase ? alcance(sel, g.fase === 2) : [];
   TERRAS.forEach((_, t) => {
     const c = terraEl(t).classList;
@@ -361,7 +355,7 @@ const linhaHist = e => {
   return { por: () => `${q} pôs ${e.n} em ${n(e.t)}`, troca: () => `${q} trocou cartas por ${e.n} tropas${e.bonus.length ? `, com +${BONUS_CARTA} em ${e.bonus.map(n).join(' e ')}` : ''}`, carta: () => `${q} recebeu uma carta`,
     batalha: () => `${q} atacou ${n(e.para)} (${nome(e.alvo)}) a partir de ${n(e.de)}: ${e.venceu ? 'conquistou' : 'não conquistou'}. Baixas: ${e.pa} no ataque, ${e.pd} na defesa`,
     eliminado: () => `${q} eliminou ${nome(e.alvo)}`, mover: () => `${q} moveu ${e.n} de ${n(e.de)} para ${n(e.para)}`,
-    mare: () => e.mare === 1 ? 'A maré subiu' : 'A maré baixou', vez: () => `Vez de ${q}`, tempo: () => `O tempo de ${q} acabou`, vitoria: () => `${q} venceu a guerra` }[e.k]?.() ?? '';
+    vez: () => `Vez de ${q}`, tempo: () => `O tempo de ${q} acabou`, vitoria: () => `${q} venceu a guerra` }[e.k]?.() ?? '';
 };
 $('#verHist').onclick = () => {
   $('#hist ol').innerHTML = E.g.hist.map(e => `<li class="${e.k}">${esc(linhaHist(e))}</li>`).reverse().join('') || '<li>Nada aconteceu ainda.</li>';
@@ -448,13 +442,13 @@ function tocar(t) {
   const g = E.g, meu = g.dono[t] === E.seat;
   if (g.ocupar) return avisar('Escolha primeiro quantas tropas enviar.');
   if (g.fase === 0) { if (!meu) return avisar('Esse território não é seu.'); if (!podePor(g, t)) return avisar(`Coloque primeiro as tropas da ${CONTINENTES[contDaVez(g)].nome}.`); sel = t; }
-  else if (g.fase === 2 && sel !== null && t !== sel && meu && vizinhos(sel, t, g.mare)) alvo = t;
+  else if (g.fase === 2 && sel !== null && t !== sel && meu && vizinhos(sel, t)) alvo = t;
   else if (meu) {
     if (g.tropas[t] < 2) return avisar('É preciso ter pelo menos 2 tropas ali.');
     if (g.fase === 2 && podeSair(g, t) < 1) return avisar('Essas tropas já se deslocaram nesta vez.');
     sel = sel === t ? null : t; alvo = null;
-  } else if (g.fase === 1 && sel !== null && vizinhos(sel, t, g.mare)) alvo = t;
-  else return avisar(g.fase === 2 ? 'Só dá para deslocar entre territórios seus.' : sel === null ? 'Escolha primeiro um território seu.' : 'Fora de alcance nesta maré.');
+  } else if (g.fase === 1 && sel !== null && vizinhos(sel, t)) alvo = t;
+  else return avisar(g.fase === 2 ? 'Só dá para deslocar entre territórios seus.' : sel === null ? 'Escolha primeiro um território seu.' : 'Sem ligação entre esses territórios.');
   saltar(t); pintar();
 }
 svg.addEventListener('click', e => { const t = e.target.closest('.terra, .marca'); if (t) tocar(+(t.dataset.t ?? t.dataset.m)); });
@@ -601,14 +595,14 @@ const REGRAS = `<details><summary>Como se joga</summary><ul>
   <li>Na primeira rodada, todos só reforçam.</li>
   <li>Ao conquistar, entram no máximo tantas tropas quantas atacaram na última rolagem, até 3.</li>
   <li>O ataque rola até 3 dados e a defesa também. Os maiores se enfrentam e o empate é da defesa.</li>
-  <li>A cada rodada a maré muda: algumas rotas do mar abrem e outras fecham.</li>
+  <li>Só se ataca e se desloca entre territórios ligados: os que fazem fronteira por terra e os unidos por uma linha no mar.</li>
   <li>Conquistou algo na vez? Ganha 1 carta. Três cartas com símbolos iguais, ou todos diferentes, valem tropas; o curinga serve como qualquer símbolo. A primeira troca vale 4 e cada troca seguinte vale 2 a mais.</li>
   <li>Se a carta trocada for de um território seu, ele ganha ${BONUS_CARTA} tropas. Com ${MAX_CARTAS} cartas, a troca é obrigatória. Quem elimina um jogador fica com as cartas dele, até completar ${MAX_CARTAS}.</li>
   <li>Continente inteiro rende tropas extras por vez, para usar nele. Esse bônus é colocado primeiro, um continente por vez, e só depois vêm as tropas livres: ${CONTINENTES.map(c => `${c.nome} ${c.bonus}`).join(', ')}.</li>
   <li>Cada um tem um objetivo secreto: conquistar continentes, dominar territórios ou eliminar um adversário. Veja o seu no botão Meu objetivo.</li>
   <li>No mapa, os alvos do seu objetivo têm o nome em amarelo. Quem cumprir o objetivo primeiro vence.</li></ul></details>`;
 function telaInicio() {
-  $('#capa').innerHTML = `<form class="cartao"><h1>Maré de Três</h1><p>${idSala ? 'Sua frota está de prontidão. Diga seu nome e entre na guerra.' : 'De 2 a 6 potências, um mundo em ruínas e uma maré que muda os caminhos. Crie a sala e mande o link.'}</p>
+  $('#capa').innerHTML = `<form class="cartao"><h1>Maré de Três</h1><p>${idSala ? 'Sua frota está de prontidão. Diga seu nome e entre na guerra.' : 'De 2 a 6 potências, um mundo em ruínas e um objetivo secreto para cada uma. Crie a sala e mande o link.'}</p>
     <label for="nome">Seu nome<input type="text" id="nome" maxlength="14" required autocomplete="nickname" value="${esc(guarda.ler('nome') || '')}"></label>
     <button class="ouro">${idSala ? 'Entrar na sala' : 'Criar sala'}</button>${REGRAS}</form>`;
   $('#capa form').addEventListener('submit', e => {

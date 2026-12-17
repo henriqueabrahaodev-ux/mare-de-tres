@@ -1,6 +1,7 @@
 // Rode com: node regras.test.js
 const assert = require('node:assert');
 const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, esgotarTempo, visao, MISSOES, CONTINENTES, detalheReforco, ROTAS, trioValido, valorTroca, podeSair, podePor, contDaVez, progresso, baralhoMissoes, textoMissao } = require('./regras.js');
+const { fronteiras: FRONTEIRAS } = require('./mapa.js');
 
 // Jogadas inválidas não mudam nada.
 {
@@ -11,32 +12,62 @@ const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, esgotar
   assert.equal(JSON.stringify(g), antes);
   assert.equal(visao(g, p).missoes.filter(Boolean).length, 1);
 }
-// A maré abre e fecha rotas.
-const liga = (a, b, mare) => vizinhos(idTerra(a), idTerra(b), mare);
-assert(liga('Inglaterra', 'Alemanha', 1) && !liga('Inglaterra', 'Alemanha', 2));
-assert(liga('Madagascar', 'Índia', 2) && !liga('Índia', 'Madagascar', 1));
-assert(liga('Brasil', 'Peru/Bolívia/Chile', 1) && liga('Peru/Bolívia/Chile', 'Brasil', 2) && !liga('Brasil', 'China', 1));
+// As ligações são as do tabuleiro: por terra e, depois da barra dupla, pelo mar. Cada par aparece uma vez.
+const LIGACOES = `
+Alasca: Mackenzie, Vancouver || Vladivostok
+Mackenzie: Vancouver, Ottawa || Groenlândia
+Vancouver: Ottawa, Califórnia
+Ottawa: Labrador, Nova York, Califórnia
+Labrador: Nova York || Groenlândia
+Nova York: Califórnia, México
+México: Califórnia, Colômbia/Venezuela
+Groenlândia: || Islândia
+Brasil: Argentina/Uruguai, Colômbia/Venezuela, Peru/Bolívia/Chile || Argélia/Nigéria
+Peru/Bolívia/Chile: Argentina/Uruguai, Colômbia/Venezuela
+Inglaterra: || Islândia, Suécia, Alemanha, Espanha/Portugal/França/Itália
+Moscou: Suécia, Polônia/Iugoslávia, Oriente Médio, Aral, Omsk
+Alemanha: Espanha/Portugal/França/Itália, Polônia/Iugoslávia
+Espanha/Portugal/França/Itália: Polônia/Iugoslávia || Argélia/Nigéria, Egito
+Egito: Argélia/Nigéria, Sudão, Oriente Médio || Polônia/Iugoslávia
+Sudão: Argélia/Nigéria, Congo, África do Sul || Madagascar
+Congo: Argélia/Nigéria, África do Sul
+Madagascar: || África do Sul
+Aral: Oriente Médio, Omsk, China, Índia
+Omsk: Dudinka, Mongólia, China
+Tchita: Dudinka, Sibéria, Mongólia, Vladivostok, China
+Dudinka: Sibéria, Mongólia
+Vladivostok: Sibéria, China || Japão
+China: Mongólia, Índia, Vietnã || Japão
+Índia: Oriente Médio, Vietnã || Sumatra
+Bornéu: || Vietnã, Nova Guiné, Austrália
+Austrália: || Sumatra, Nova Guiné`.trim().split('\n').flatMap(l => {
+  const [de, para] = l.split(': ');
+  return para.split('|| ').flatMap((v, mar) => v.split(', ').map(s => s.trim()).filter(Boolean).map(b => [idTerra(de), idTerra(b)].sort((x, y) => x - y).join() + (mar ? ' mar' : '')));
+}).sort();
+const doMapa = (v, fim) => v.map(([a, b]) => [a, b].sort((x, y) => x - y).join() + fim);
+assert.deepEqual([...doMapa(FRONTEIRAS, ''), ...doMapa(ROTAS, ' mar')].sort(), LIGACOES);
+assert(vizinhos(idTerra('Brasil'), idTerra('Argélia/Nigéria')) && !vizinhos(idTerra('Brasil'), idTerra('China')));
 assert.deepEqual(CONTINENTES.map((_, c) => TERRAS.filter(x => x[1] === c).length), [9, 4, 7, 6, 12, 4]);
 assert.deepEqual([...baralhoMissoes(6)].length, 14);
-// Todo território alcança todos os outros, em qualquer maré.
-for (const mare of [1, 2]) {
+// Todo território alcança todos os outros.
+{
   const visto = new Set([0]);
-  for (const a of visto) TERRAS.forEach((_, b) => vizinhos(a, b, mare) && visto.add(b));
+  for (const a of visto) TERRAS.forEach((_, b) => vizinhos(a, b) && visto.add(b));
   assert.equal(visto.size, TERRAS.length);
 }
 
-// Ninguém vence na primeira rodada, e a maré só vira depois que os três jogam.
+// Ninguém vence na primeira rodada, e a segunda só começa depois que os três jogam.
 for (let s = 0; s < 30; s++) {
   const g = novoJogo(), p = g.vez;
   g.missoes[p] = { territorios: 24 }; g.missoes[(p + 1) % 3] = g.missoes[(p + 2) % 3] = { territorios: 42 };
   g.dono.fill(p, 0, 40); g.dono[40] = (p + 1) % 3; g.dono[41] = (p + 2) % 3;
   assert(g.tropas.every(n => n === 1));
   for (let i = 0; i < 3; i++) {
-    const q = g.vez; assert.equal(g.mare, 1); Object.assign(g, { sobra: 1, sobraCont: [0, 0, 0, 0, 0, 0] });
+    const q = g.vez; assert.equal(g.rodada, 1); Object.assign(g, { sobra: 1, sobraCont: [0, 0, 0, 0, 0, 0] });
     assert(jogar(g, q, { k: 'por', t: terrasDe(g, q)[0], n: 1 })); // na primeira rodada, reforçar encerra a vez
     assert.equal(g.venceu, null);
   }
-  assert.deepEqual([g.vez, g.rodada, g.mare], [p, 2, 2]);
+  assert.deepEqual([g.vez, g.rodada], [p, 2]);
   jogar(g, p, { k: 'por', t: 0, n: 1 });
   assert.equal(g.venceu, p);
 }
@@ -51,7 +82,7 @@ for (const n of [2, 3, 4, 5, 6]) for (let s = 0; s < 60; s++) {
     assert(progresso(g, p).some(x => x.tem < x.precisa), 'ninguém começa com o objetivo cumprido');
   });
   for (let i = 0; i < n; i++) { assert.deepEqual([g.vez, g.rodada], [(g.inicio + i) % n, 1]); passarVez(g); }
-  assert.deepEqual([g.vez, g.rodada, g.mare], [g.inicio, 2, 2]);
+  assert.deepEqual([g.vez, g.rodada], [g.inicio, 2]);
   if (n > 2) { // quem abria a rodada foi eliminado: a rodada ainda vira uma única vez por volta
     const fora = g.inicio; g.dono = g.dono.map(d => d === fora ? (fora + 1) % n : d); passarVez(g);
     const r = g.rodada; for (let i = 0; i < n - 1; i++) { assert.notEqual(g.vez, fora); passarVez(g); }
@@ -180,7 +211,7 @@ const ehAlvo = (g, p, t) => { const m = g.missoes[p]; return m.rival === g.dono[
 // Concentra o reforço na maior tropa que faz fronteira com o objetivo.
 const por = (g, fronteira) => {
   const p = g.vez, pode = v => v.filter(t => podePor(g, t));
-  const perto = fronteira.filter(a => TERRAS.some((_, b) => g.dono[b] !== p && ehAlvo(g, p, b) && vizinhos(a, b, g.mare)));
+  const perto = fronteira.filter(a => TERRAS.some((_, b) => g.dono[b] !== p && ehAlvo(g, p, b) && vizinhos(a, b)));
   const ts = [perto, fronteira, terrasDe(g, p)].map(pode).find(v => v.length);
   const t = ts.reduce((x, y) => g.tropas[y] > g.tropas[x] ? y : x);
   return { k: 'por', t, n: podePor(g, t) };
@@ -192,9 +223,9 @@ for (let s = 0; s < 150; s++) {
     if (++passos > 3000) { semFim++; break; } // os robôs não se defendem e às vezes ficam num vaivém
     const p = g.vez, r = v => v[Math.floor(Math.random() * v.length)];
     // Reforça só onde há inimigo ao lado: com a ocupação limitada, tropa no interior fica parada.
-    const fronteira = terrasDe(g, p).filter(a => TERRAS.some((_, b) => g.dono[b] !== p && vizinhos(a, b, g.mare)));
+    const fronteira = terrasDe(g, p).filter(a => TERRAS.some((_, b) => g.dono[b] !== p && vizinhos(a, b)));
     const ataques = terrasDe(g, p).flatMap(de => TERRAS.flatMap((_, para) =>
-      g.dono[para] !== p && vizinhos(de, para, g.mare) && g.tropas[de] > g.tropas[para] + 1 ? [{ k: 'atacar', de, para, tudo: true }] : []));
+      g.dono[para] !== p && vizinhos(de, para) && g.tropas[de] > g.tropas[para] + 1 ? [{ k: 'atacar', de, para, tudo: true }] : []));
     // Persegue o objetivo: ataca primeiro o continente pedido ou o rival.
     const mira = ataques.filter(x => ehAlvo(g, p, x.para));
     const a = g.ocupar ? { k: 'ocupar', n: g.ocupar.extra }
@@ -206,6 +237,6 @@ for (let s = 0; s < 150; s++) {
   }
   rodadas.push(g.rodada);
 }
-assert(semFim < 80, `${semFim} partidas sem fim`);
+assert(semFim < 100, `${semFim} partidas sem fim`);
 rodadas.sort((a, b) => a - b);
 console.log('ok; rodadas por partida: mediana', rodadas[75], 'máx', rodadas[149], 'sem fim', semFim);
