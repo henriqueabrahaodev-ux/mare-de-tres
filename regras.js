@@ -12,7 +12,7 @@ const idTerra = nome => {
 };
 // [de, para, maré]: 0 = sempre aberta, 1 = só na maré alta, 2 = só na maré baixa
 const ROTAS = [
-  ['Alasca', 'Vladivostok', 0], ['Groenlândia', 'Labrador', 0], ['Groenlândia', 'Islândia', 0], ['Islândia', 'Inglaterra', 0],
+  ['Alasca', 'Vladivostok', 0], ['Groenlândia', 'Labrador', 0], ['Groenlândia', 'Mackenzie', 0], ['Groenlândia', 'Islândia', 0], ['Islândia', 'Inglaterra', 0],
   ['Inglaterra', 'Suécia', 0], ['Inglaterra', 'Espanha/Portugal/França/Itália', 0], ['Suécia', 'Alemanha', 0],
   ['Espanha/Portugal/França/Itália', 'Argélia/Nigéria', 0], ['Brasil', 'Argélia/Nigéria', 0], ['Sudão', 'Oriente Médio', 0],
   ['Sudão', 'Madagascar', 0], ['África do Sul', 'Madagascar', 0], ['Japão', 'Vladivostok', 0], ['Japão', 'China', 0],

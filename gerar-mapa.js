@@ -56,12 +56,12 @@ const CORTES = {
   'United States of America': [
     ['(Havaí, fora do mapa)', [[-180, 10], [-150, 10], [-150, 30], [-180, 30]]],
     ['Alasca', [[-195, 50], [-129.5, 50], [-129.5, 75], [-195, 75]]],
-    ['Califórnia', [[-130, 55], [-100, 55], [-100, 46], [-101.5, 43], [-99.5, 40], [-102, 37], [-100.5, 34], [-102.5, 31.5], [-101, 28], [-101, 20], [-130, 20]]],
+    ['Califórnia', [[-130, 55], [-97, 55], [-97, 47], [-101.5, 43], [-99.5, 40], [-102, 37], [-100.5, 34], [-102.5, 31.5], [-101, 28], [-101, 20], [-130, 20]]],
     ['Nova York'],
   ],
   Canada: [
     ['Mackenzie', [[-145, 60], [-95, 60], [-88, 59], [-80, 63.2], [-74, 63.1], [-70, 61.6], [-65, 61], [-58, 60.6], [-58, 86], [-145, 86]]],
-    ['Vancouver', [[-145, 60.5], [-102, 60.5], [-101, 57], [-103, 54], [-101, 51.5], [-102, 48], [-145, 45]]],
+    ['Vancouver', [[-145, 60.5], [-102, 60.5], [-101, 57], [-103, 54], [-101, 51.5], [-106, 48], [-145, 45]]],
     ['Labrador', [[-79.3, 64], [-79.3, 51.5], [-77.5, 49.5], [-79, 47.5], [-76.5, 45.8], [-74.5, 45], [-74.5, 40], [-50, 40], [-50, 64]]],
     ['Ottawa'],
   ],
@@ -73,7 +73,8 @@ const CORTES = {
     ['Sibéria', [[100, 57], [132, 55], [136, 58], [139, 61], [144, 62.5], [143, 66], [150, 69], [149, 83], [100, 83]]],
     ['Vladivostok'],
   ],
-  Malaysia: [['Vietnã', [[95, -5], [107, -5], [107, 10], [95, 10]]], ['Bornéu']],
+  // O sul da península fica de fora, para não parecer ligado a Sumatra.
+  Malaysia: [['(ponta da península)', [[95, -5], [107, -5], [107, 4.5], [95, 4.5]]], ['Vietnã', [[95, 4], [107, 4], [107, 10], [95, 10]]], ['Bornéu']],
   Indonesia: [
     ['Sumatra', [[90, 10], [106.9, 10], [106.9, -5], [116.5, -5.6], [118, -7.6], [128, -7.6], [128, -14], [90, -14]]],
     ['Bornéu', [[106, 10], [125.5, 10], [125.5, -7], [106, -7]]],
@@ -93,7 +94,7 @@ const H = Math.round((alt(NORTE) - alt(SUL)) * esc);
 const proj = ([l, f]) => [(larg(l, f) - larg(OESTE, 60)) * esc, (alt(NORTE) - alt(Math.max(SUL - 4, Math.min(NORTE, f)))) * esc].map(n => +n.toFixed(1));
 
 // Nomes dos continentes, em [longitude, latitude].
-const ROTULOS = [[-146, 30], [-112, -27], [0, 72], [-14, -14], [78, -14], [120, -42]];
+const ROTULOS = [[-146, 30], [-112, -27], [0, 72], [-14, -14], [78, -14], [112, -45]];
 
 // Rússia e Fiji cruzam a linha de data: os pontos que vêm como -180 continuam para o leste.
 const pedacos = {};
@@ -110,12 +111,25 @@ for (const [pais, areas] of Object.entries(CORTES)) {
   }
 }
 const usados = new Set(Object.keys(CORTES).flatMap(p => [p, p + '#' + CORTES[p][0][0]]));
-const regioes = DIVISAO.map(d => pc.union(...d[4].split(',').flatMap(n => { usados.add(n); return pedacos[n] ? [pedacos[n]] : (console.warn('sem dados:', n), []); })));
+// Lago onde Aral, Omsk, Dudinka, Mongólia e China quase se tocam: deixa claro quem não faz fronteira com quem.
+const LAGO = [[[83, 49.3], [84.6, 50.5], [87.2, 50.9], [89.6, 50.4], [91.8, 49.4], [91, 48.2], [88.6, 47.4], [85.8, 47.6], [83.8, 48.3]]];
+const regioes = DIVISAO.map(d => pc.difference(pc.union(...d[4].split(',').flatMap(n => { usados.add(n); return pedacos[n] ? [pedacos[n]] : (console.warn('sem dados:', n), []); })), LAGO));
 console.warn('fora do mapa:', Object.keys(pedacos).filter(n => !usados.has(n)).join(', '));
 
-// Restos menores que 2 px (pontas de recorte) não viram desenho.
+// O mapa é para jogar: ilhas soltas saem, menos as de quem é só ilha, e cada território da Oceania vira uma ilha só, ampliada e deslocada [escala, dx, dy].
+const ILHA_MINIMA = 90, ARQUIPELAGOS = ['Inglaterra', 'Japão'];
+const ILHA_UNICA = { Bornéu: [1.85, 40, 2], Sumatra: [1.65, -16, 36], 'Nova Guiné': [1.6, 62, -8], Austrália: [1.05, 24, 26] };
 const area = a => Math.abs(a.reduce((s, [x, y], i) => { const [u, v] = a[(i + 1) % a.length]; return s + x * v - u * y; }, 0)) / 2;
-const aneis = regioes.map(r => r.flatMap(p => p.map(a => a.slice(0, -1).map(proj)).filter(a => area(a) > 2)));
+const centro = a => [0, 1].map(k => (Math.min(...a.map(p => p[k])) + Math.max(...a.map(p => p[k]))) / 2);
+const brutos = regioes.map(r => r.flatMap(p => p.map(a => a.slice(0, -1).map(proj))));
+// Pedaço pequeno encostado em outro território não é ilha: faz parte da fronteira.
+const encosta = (a, i) => brutos.some((r, j) => j !== i && r.some(b => a.some(p => b.some(q => p[0] === q[0] && p[1] === q[1]))));
+const aneis = brutos.map((r, i) => {
+  const todos = r.sort((a, b) => area(b) - area(a)), unica = ILHA_UNICA[DIVISAO[i][0]];
+  if (!unica) return todos.filter((a, k) => k === 0 || area(a) >= ILHA_MINIMA && ARQUIPELAGOS.includes(DIVISAO[i][0]) || area(a) > 2 && encosta(a, i));
+  const [k, dx, dy] = unica, [cx, cy] = centro(todos[0]);
+  return [todos[0].map(([x, y]) => [cx + (x - cx) * k + dx, cy + (y - cy) * k + dy].map(n => +n.toFixed(1)))];
+});
 const caminhos = aneis.map(r => r.map(a => 'M' + a.map(p => p.join(' ')).join('L') + 'Z').join(''));
 
 // Vizinhos: territórios cujas bordas correm juntas por pelo menos 5 px.
@@ -129,7 +143,7 @@ const bordas = aneis.map(r => {
 });
 const fronteiras = DIVISAO.flatMap((_, a) => DIVISAO.flatMap((_, b) => b > a && [...bordas[a]].filter(p => bordas[b].has(p)).length >= 5 ? [[a, b]] : []));
 
-const mapa = { W, H, rotulos: ROTULOS.map(proj), terras: DIVISAO.map(([n, c, l, f]) => [n, c, ...proj([l, f])]), fronteiras, caminhos };
+const mapa = { W, H, rotulos: ROTULOS.map(proj), terras: DIVISAO.map(([n, c, l, f], i) => [n, c, ...ILHA_UNICA[n] ? centro(aneis[i][0]).map(Math.round) : proj([l, f])]), fronteiras, caminhos };
 fs.writeFileSync(path.join(__dirname, 'mapa.js'), `// Gerado por gerar-mapa.js. Dados: Natural Earth, domínio público.\nconst MAPA = ${JSON.stringify(mapa)};\nif (typeof module !== 'undefined') module.exports = MAPA;\n`);
 console.log(W, H, fs.statSync(path.join(__dirname, 'mapa.js')).size, 'bytes');
 DIVISAO.forEach((d, i) => console.log(d[0], '->', fronteiras.flatMap(([a, b]) => a === i ? [DIVISAO[b][0]] : b === i ? [DIVISAO[a][0]] : []).join(', ')));
