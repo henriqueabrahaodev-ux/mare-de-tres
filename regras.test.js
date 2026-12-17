@@ -1,6 +1,6 @@
 // Rode com: node regras.test.js
 const assert = require('node:assert');
-const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, esgotarTempo, visao, MISSOES, CONTINENTES, detalheReforco, ROTAS, trioValido, valorTroca, podeSair, podePor, progresso, baralhoMissoes, textoMissao } = require('./regras.js');
+const { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, esgotarTempo, visao, MISSOES, CONTINENTES, detalheReforco, ROTAS, trioValido, valorTroca, podeSair, podePor, contDaVez, progresso, baralhoMissoes, textoMissao } = require('./regras.js');
 
 // Jogadas inválidas não mudam nada.
 {
@@ -85,7 +85,7 @@ for (const na of [1, 2, 3]) for (const nd of [1, 2, 3]) for (const dados of comb
 const doCont = c => TERRAS.flatMap((t, i) => t[1] === c ? [i] : []);
 const cenario = (m, minhas, tropas = 2) => {
   const g = novoJogo(), p = g.vez, q = (p + 1) % 3;
-  Object.assign(g, { rodada: 2, sobra: 1 }); g.missoes[p] = m;
+  Object.assign(g, { rodada: 2, sobra: 1, sobraCont: [0, 0, 0, 0, 0, 0] }); g.missoes[p] = m;
   g.dono = TERRAS.map((_, t) => minhas.includes(t) ? p : q); g.tropas.fill(tropas);
   assert(jogar(g, p, { k: 'por', t: minhas[0], n: 1 }));
   return g.venceu === p;
@@ -155,12 +155,14 @@ for (const a of [0, 1, 2]) for (const b of [3, 4, 5]) for (const c of [6, 7, 8])
     assert.equal(g.ocupar?.extra ?? 0, n - 1); if (g.ocupar) jogar(g, p, { k: 'ocupar', n: 0 });
   }
 }
-// Bônus de continente só entra no próprio continente.
+// Bônus de continente: entra primeiro, um continente por vez, e só no próprio continente.
 {
   const g = novoJogo(), p = g.vez, oc = idTerra('Austrália');
-  Object.assign(g, { rodada: 2, sobra: 1, sobraCont: [0, 0, 0, 0, 0, 2] }); g.dono[oc] = p; g.dono[de] = p;
-  assert.deepEqual([podePor(g, oc), podePor(g, de)], [3, 1]); assert.equal(jogar(g, p, { k: 'por', t: de, n: 2 }), null);
-  assert(jogar(g, p, { k: 'por', t: oc, n: 2 })); assert.deepEqual([g.sobra, g.sobraCont[5], g.fase], [1, 0, 0]);
+  Object.assign(g, { rodada: 2, sobra: 1, sobraCont: [0, 2, 0, 0, 0, 2] }); g.dono[oc] = p; g.dono[de] = p;
+  assert.deepEqual([contDaVez(g), podePor(g, oc), podePor(g, de)], [1, 0, 2]); assert.equal(jogar(g, p, { k: 'por', t: oc, n: 1 }), null); assert.equal(jogar(g, p, { k: 'por', t: de, n: 3 }), null);
+  assert(jogar(g, p, { k: 'por', t: de, n: 2 }));
+  assert.deepEqual([contDaVez(g), podePor(g, oc), podePor(g, de)], [5, 2, 0]); assert.equal(jogar(g, p, { k: 'por', t: de, n: 1 }), null);
+  assert(jogar(g, p, { k: 'por', t: oc, n: 2 })); assert.deepEqual([g.sobra, contDaVez(g), g.fase, podePor(g, oc), podePor(g, de)], [1, -1, 0, 1, 1]);
   assert(jogar(g, p, { k: 'por', t: de, n: 1 })); assert.equal(g.fase, 1);
 }
 // Deslocamento: vários por vez, mas a tropa que chegou não anda de novo.

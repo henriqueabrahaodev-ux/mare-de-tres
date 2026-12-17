@@ -72,6 +72,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 .mostraCont .terra:not(.doCont),.mostraCont .marca:not(.doCont){opacity:.15}
 .mostraCont .doCont{opacity:1}
 .mostraCont .terra.doCont path.chao{stroke:#ffcf5a;stroke-width:3;animation:acende .6s ease-in-out infinite alternate}
+.mostraCont .terra.doCont.sel path.chao{stroke:#fff;stroke-width:6;animation:none}
 .ficha{transform:scale(.72);transform-box:fill-box;transform-origin:center}
 .ficha .fundo{fill:#e8e0cc;stroke:var(--preto);stroke-width:4}
 .fumaca{animation:fumaca 3s ease-out infinite;transform-box:fill-box;transform-origin:center}

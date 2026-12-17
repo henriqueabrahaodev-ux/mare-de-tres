@@ -61,7 +61,9 @@ const detalheReforco = (g, p) => {
 };
 // O bônus de um continente fica separado, porque só pode ser usado nele.
 const reforco = (g, p) => ({ sobra: detalheReforco(g, p).base, sobraCont: CONTINENTES.map((c, i) => temContinente(g, p, i) ? c.bonus : 0) });
-const podePor = (g, t) => g.sobra + g.sobraCont[TERRAS[t][1]];
+// O bônus sai primeiro, um continente por vez; só depois entram as tropas livres. Devolve -1 se não há bônus a colocar.
+const contDaVez = g => g.sobraCont.findIndex(n => n > 0);
+const podePor = (g, t) => { const c = contDaVez(g); return c < 0 ? g.sobra : TERRAS[t][1] === c ? g.sobraCont[c] : 0; };
 const aPor = g => g.sobra + g.sobraCont.reduce((s, n) => s + n, 0);
 const registrar = (g, ev) => { g.hist = [...g.hist, ...ev].slice(-80); };
 
@@ -206,4 +208,4 @@ function jogar(g, p, a, rnd = Math.random) {
 // O que o jogador p pode ver: missões alheias só aparecem no fim; das cartas alheias, só a quantidade.
 const visao = (g, p) => ({ ...g, baralho: null, descarte: null, cartas: g.cartas.map((c, i) => i === p ? c : c.map(() => null)), missoes: g.missoes.map((m, i) => i === p || g.venceu !== null ? m : null) });
 
-if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, esgotarTempo, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, aPor, progresso, baralhoMissoes };
+if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, esgotarTempo, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, contDaVez, aPor, progresso, baralhoMissoes };

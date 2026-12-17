@@ -243,6 +243,7 @@ async function receber(m) {
     E = n; $('#barra').inert = true; $('#topo').hidden = $('#barra').hidden = !n.g;
     try {
       if (n.g) {
+        mostrarContinente(null);
         $('#capa').replaceChildren();
         if (comecou) { pintarTopo(); $('#barra').innerHTML = ''; }
         if (fila.length < 4) for (const e of n.ev || []) await animar(e, n.g);
@@ -305,6 +306,10 @@ function pintar() {
     c.toggle('apagada', alvos.length > 0 && t !== sel && !alvos.includes(t));
     if (alvos.includes(t) || t === sel) terraEl(t).parentNode.insertBefore(terraEl(t), $('#barcos').previousElementSibling);
   });
+  const etapa = minha && !g.fase ? contDaVez(g) : -1;
+  mostrarContinente(null);
+  if (etapa >= 0 && etapa !== pintar.etapa) focar(...TERRAS.flatMap((x, t) => x[1] === etapa ? [t] : []));
+  pintar.etapa = etapa;
   const n = t => TERRAS[t][0];
   let titulo, texto, acoes = '';
   if (g.venceu !== null) {
@@ -319,10 +324,11 @@ function pintar() {
     titulo = `Você tomou ${n(g.ocupar.para)}!`; texto = `Quantas tropas de ${n(g.ocupar.de)} ocupam o território? No máximo ${g.ocupar.extra + 1}.`;
     acoes = faixaN(1, g.ocupar.extra + 1) + btn('ocupar', 'Enviar', 'ouro');
   } else if (g.fase === 0) {
-    titulo = `Reforçar: ${aPor(g)} tropa${aPor(g) === 1 ? '' : 's'}`;
-    texto = sel === null ? 'Toque em um território seu.' : `Quantas vão para ${n(sel)}?`;
+    const c = contDaVez(g), tropas = x => `${x} tropa${x === 1 ? '' : 's'}`, bonus = detalheReforco(g, eu).continentes.length > 0;
+    titulo = c >= 0 ? `Etapa 1 de 2: ${tropas(g.sobraCont[c])} na ${CONTINENTES[c].nome}` : bonus ? `Etapa 2 de 2: ${tropas(g.sobra)} livre${g.sobra === 1 ? '' : 's'}` : `Reforçar: ${tropas(g.sobra)}`;
+    texto = sel === null ? c >= 0 ? 'Toque em um território do continente que está piscando.' : 'Toque em um território seu.' : `Quantas vão para ${n(sel)}?`;
     texto += `\nReforço da vez: ${textoReforco(detalheReforco(g, eu))}`;
-    CONTINENTES.forEach((c, i) => { if (g.sobraCont[i]) texto += `\n${g.sobraCont[i]} só podem ir para: ${c.nome}.`; });
+    if (c >= 0) texto += `\nDepois: ${aPor(g) - g.sobraCont[c]} em outras etapas.`;
     if (g.rodada === 1) texto += '\nPrimeira rodada: todos só reforçam.';
     if (sel !== null) acoes = faixaN(1, podePor(g, sel)) + btn('por', 'Colocar', 'ouro');
     if (g.cartas[eu].length >= MAX_CARTAS) { texto = `Você tem ${g.cartas[eu].length} cartas. Troque um trio antes de reforçar.`; acoes = ''; }
@@ -413,7 +419,7 @@ function tocar(t) {
   if (!minhaVez()) return;
   const g = E.g, meu = g.dono[t] === E.seat;
   if (g.ocupar) return avisar('Escolha primeiro quantas tropas enviar.');
-  if (g.fase === 0) { if (!meu) return avisar('Esse território não é seu.'); if (!podePor(g, t)) return avisar('Essas tropas são do bônus de outro continente.'); sel = t; }
+  if (g.fase === 0) { if (!meu) return avisar('Esse território não é seu.'); if (!podePor(g, t)) return avisar(`Coloque primeiro as tropas da ${CONTINENTES[contDaVez(g)].nome}.`); sel = t; }
   else if (g.fase === 2 && sel !== null && t !== sel && meu && vizinhos(sel, t, g.mare)) alvo = t;
   else if (meu) {
     if (g.tropas[t] < 2) return avisar('É preciso ter pelo menos 2 tropas ali.');
@@ -429,8 +435,11 @@ svg.addEventListener('keydown', e => {
   if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tocar(+t.dataset.t); }
 });
 // Apontar o nome do continente acende os territórios dele e apaga o resto; no toque, dura 2,5 s.
-function mostrarContinente(c) {
+// Sem nada apontado, volta a piscar o continente que está recebendo o bônus, se for a sua vez.
+function mostrarContinente(apontado) {
   clearTimeout(mostrarContinente.t);
+  const g = E?.g, bonus = g && g.venceu === null && g.vez === E.seat && g.fase === 0 ? contDaVez(g) : -1;
+  const c = apontado ?? (bonus < 0 ? null : bonus);
   svg.classList.toggle('mostraCont', c !== null);
   TERRAS.forEach((x, t) => { for (const el of [terraEl(t), marcaEl(t)]) el.classList.toggle('doCont', x[1] === c); });
 }
@@ -566,7 +575,7 @@ const REGRAS = `<details><summary>Como se joga</summary><ul>
   <li>A cada rodada a maré muda: algumas rotas do mar abrem e outras fecham.</li>
   <li>Conquistou algo na vez? Ganha 1 carta. Três cartas com símbolos iguais, ou todos diferentes, valem tropas; o curinga serve como qualquer símbolo. A primeira troca vale 4 e cada troca seguinte vale 2 a mais.</li>
   <li>Se a carta trocada for de um território seu, ele ganha ${BONUS_CARTA} tropas. Com ${MAX_CARTAS} cartas, a troca é obrigatória. Quem elimina um jogador fica com as cartas dele, até completar ${MAX_CARTAS}.</li>
-  <li>Continente inteiro rende tropas extras por vez, para usar nele: ${CONTINENTES.map(c => `${c.nome} ${c.bonus}`).join(', ')}.</li>
+  <li>Continente inteiro rende tropas extras por vez, para usar nele. Esse bônus é colocado primeiro, um continente por vez, e só depois vêm as tropas livres: ${CONTINENTES.map(c => `${c.nome} ${c.bonus}`).join(', ')}.</li>
   <li>Cada um tem um objetivo secreto: conquistar continentes, dominar territórios ou eliminar um adversário. Veja o seu no botão Meu objetivo.</li>
   <li>No mapa, os alvos do seu objetivo têm o nome em amarelo. Quem cumprir o objetivo primeiro vence.</li></ul></details>`;
 function telaInicio() {
