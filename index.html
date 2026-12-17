@@ -4,29 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Maré de Três</title>
-<meta name="description" content="Jogo de conquista mundial para três pessoas. Crie a sala, mande o link e dispute o mundo.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
-<link rel="stylesheet" href="estilo.css">
+<meta name="description" content="Jogo de conquista mundial para 2 a 6 pessoas. Crie a sala, mande o link e dispute o mundo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <header id="topo" hidden>
   <div id="jogadores"></div>
   <div id="mare" aria-live="polite"></div>
+  <div id="ferr"><button id="verCartas" class="leve">Cartas</button><button id="verHist" class="leve">Histórico</button><button id="som" class="leve"></button></div>
 </header>
 <main id="mapa">
   <div id="rolo"><svg id="svg" aria-label="Mapa do mundo"></svg></div>
-  <div id="nuvens" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div id="nuvens" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
   <div id="onda" aria-hidden="true"></div>
   <div id="faixa" role="status"></div>
   <div id="dados" aria-live="polite"></div>
 </main>
 <footer id="barra" hidden></footer>
 <section id="capa"></section>
+<dialog id="cartas" aria-label="Suas cartas"><form method="dialog"><h2>Suas cartas</h2><button class="leve">Fechar</button></form><p id="dicaCartas"></p><div id="mao"></div><button id="trocar" class="ouro"></button></dialog>
+<dialog id="hist" aria-label="Histórico da partida"><form method="dialog"><h2>Histórico</h2><button class="leve">Fechar</button></form><ol></ol></dialog>
 <div id="aviso" role="status"></div>
 <canvas id="efeitos" aria-hidden="true"></canvas>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<script src="mapa.js"></script>
-<script src="regras.js"></script>
-<script src="jogo.js"></script>
+<script src="mapa.js?v=2"></script>
+<script src="regras.js?v=2"></script>
+<script src="jogo.js?v=2"></script>
 </body>
 </html>
