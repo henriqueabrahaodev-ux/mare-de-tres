@@ -286,9 +286,9 @@ function pintarTopo() {
 }
 const textoReforco = d => `${d.terras} territórios ÷ 2 = ${Math.floor(d.terras / 2)}${d.base > Math.floor(d.terras / 2) ? `, mínimo ${d.base}` : ''}${d.continentes.map(c => `, ${c.nome} +${c.bonus}`).join('')}`;
 const alcance = (de, meus) => TERRAS.flatMap((_, t) => (E.g.dono[t] === E.seat) === meus && vizinhos(de, t, E.g.mare) ? [t] : []);
-const faixaN = (min, max, rotulo = 'Quantidade de tropas') => {
+const faixaN = (min, max) => {
   const v = Math.max(min, Math.min(max, escolha ?? max));
-  return `<input type="range" id="qtd" min="${min}" max="${max}" value="${v}" aria-label="${rotulo}"><output>${v}</output>`;
+  return `<input type="range" id="qtd" min="${min}" max="${max}" value="${v}" aria-label="Quantidade de tropas"><output>${v}</output>`;
 };
 const btn = (a, txt, cl = '') => `<button data-a="${a}" class="${cl}">${txt}</button>`;
 
@@ -331,7 +331,7 @@ function pintar() {
     titulo = 'Atacar';
     texto = sel === null ? 'Toque em um território seu com 2 tropas ou mais.' : alvo === null ? (alvos.length ? `De ${n(sel)} para onde? Toque em um alvo piscando.` : `${n(sel)} não alcança nenhum inimigo.`)
       : `${n(sel)} (${g.tropas[sel]}) contra ${n(alvo)} (${g.tropas[alvo]})`;
-    if (alvo !== null) acoes = (g.tropas[sel] > 2 ? '<span>Dados</span>' + faixaN(1, Math.min(3, g.tropas[sel] - 1), 'Dados de ataque') : '') + btn('atacar', 'Atacar', 'coral') + btn('tudo', 'Atacar até o fim', 'ouro');
+    if (alvo !== null) acoes = btn('atacar', 'Atacar', 'coral') + btn('tudo', 'Atacar até o fim', 'ouro');
     acoes += btn('fase', 'Parar de atacar', 'leve');
   } else {
     titulo = 'Deslocar tropas';
@@ -446,10 +446,9 @@ $('#barra').addEventListener('input', e => { if (e.target.id === 'qtd') $('#barr
 $('#barra').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a, n = Number($('#qtd')?.value);
   if (!a) return;
-  const dados = $('#qtd') ? { n } : {};
   if (a === 'cartas') return abrirCartas();
   if (a === 'revanche' || a === 'pular') return enviar({ t: a });
-  agir({ por: { k: 'por', t: sel, n }, atacar: { k: 'atacar', de: sel, para: alvo, ...dados }, tudo: { k: 'atacar', de: sel, para: alvo, tudo: true, ...dados },
+  agir({ por: { k: 'por', t: sel, n }, atacar: { k: 'atacar', de: sel, para: alvo }, tudo: { k: 'atacar', de: sel, para: alvo, tudo: true },
     ocupar: { k: 'ocupar', n: n - 1 }, fase: { k: 'fase' }, mover: { k: 'mover', de: sel, para: alvo, n }, fim: { k: 'fim' } }[a]);
 });
 
