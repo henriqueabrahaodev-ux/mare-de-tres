@@ -18,18 +18,16 @@ const ROTAS = [
   ['Canadá', 'Ilhas Britânicas', 1], ['Cone Sul', 'África Austral', 1], ['Índia', 'Chifre da África', 1], ['Extremo Oriente', 'Pacífico Sul', 1],
   ['Caribe', 'Magrebe', 2], ['Mediterrâneo', 'Nilo', 2], ['África Austral', 'Austrália', 2], ['Extremo Oriente', 'Estados Unidos', 2],
 ].map(([a, b, m]) => [idTerra(a), idTerra(b), m]);
+// Continentes: 0 América do Norte, 1 América do Sul, 2 Europa, 3 África, 4 Ásia, 5 Oceania.
 const MISSOES = [
-  { nome: 'Rota da Seda', lista: ['China', 'Mongólia', 'Ásia Central', 'Pérsia', 'Anatólia', 'Arábia', 'Mediterrâneo'] },
-  { nome: 'Rota das Especiarias', lista: ['Insulíndia', 'Sudeste Asiático', 'Índia', 'Arábia', 'Nilo', 'Chifre da África', 'África Austral'] },
-  { nome: 'Volta do Atlântico', lista: ['Caribe', 'Orinoco', 'Brasil', 'África Ocidental', 'Magrebe', 'Europa Ocidental', 'Ilhas Britânicas'] },
-  { nome: 'Anel do Pacífico', lista: ['Canadá', 'Estados Unidos', 'México', 'Andes', 'Pacífico Sul', 'Austrália', 'Extremo Oriente'] },
-  { nome: 'Passagem do Norte', lista: ['Groenlândia', 'Canadá', 'Ilhas Britânicas', 'Nórdicos', 'Leste Europeu', 'Rússia', 'Mongólia'] },
-  { nome: 'Senhor dos Mares', rotas: 9 }, { nome: 'Embaixadas', porContinente: 2 }, { nome: 'Acerto de Contas', rival: -1, limite: 3 },
-].map(m => m.lista ? { nome: m.nome, lista: m.lista.map(idTerra) } : m);
+  { continentes: [2, 3] }, { continentes: [0, 3] }, { continentes: [4, 5] }, { continentes: [0, 1, 5] },
+  { continentes: [1, 3], mais1: true }, { continentes: [0, 2], mais1: true },
+];
+// [territórios, territórios com 2 tropas ou mais], por número de jogadores.
+const DOMINIO = { 2: [24, 21], 3: [19, 16], 4: [17, 14], 5: [15, 13], 6: [14, 12] };
+const baralhoMissoes = n => [...MISSOES, { territorios: DOMINIO[n][0] }, { territorios: DOMINIO[n][1], tropas: 2 },
+  ...n > 2 ? Array.from({ length: n }, (_, rival) => ({ rival })) : []];
 const MIN_JOGADORES = 2, MAX_JOGADORES = 6;
-// Por número de jogadores. A missão do rival só existe com 3 ou 4: com mais gente, os outros a cumprem por você.
-const LIMITE_RIVAL = { 3: 3, 4: 1 };
-const metaGeral = n => [25, 21, 18, 16, 15][n - 2];
 // No duelo, quem joga depois recebe tropas a mais na primeira vez, para compensar.
 const COMPENSA_DUELO = 8;
 const MAX_CARTAS = 5, BONUS_CARTA = 2;
@@ -43,10 +41,10 @@ function trioValido(cs) {
   return cs.length === 3 && (s.length < 3 || tipos === 1 || tipos === 3);
 }
 
-const textoMissao = (m, nomes) => m.limite ? `${m.nome}: deixe ${nomes[m.rival]} com no máximo ${m.limite} territórios`
-  : m.lista ? `${m.nome}: domine ${m.lista.slice(0, -1).map(t => TERRAS[t][0]).join(', ')} e ${TERRAS[m.lista.at(-1)][0]}`
-  : m.rotas ? `${m.nome}: domine as duas pontas de ${m.rotas} rotas do mar, abertas ou fechadas`
-  : `${m.nome}: tenha ${m.porContinente} territórios com 2 tropas ou mais em cada continente`;
+const juntar = v => v.length > 1 ? v.slice(0, -1).join(', ') + ' e ' + v.at(-1) : v[0];
+const textoMissao = (m, nomes) => m.rival !== undefined ? `Eliminar ${nomes[m.rival]}`
+  : m.continentes ? `Conquistar ${juntar([...m.continentes.map(c => 'a ' + CONTINENTES[c].nome), ...m.mais1 ? ['mais um continente à sua escolha'] : []])}`
+  : `Dominar ${m.territorios} territórios${m.tropas ? ` com pelo menos ${m.tropas} tropas em cada um` : ''}`;
 
 const par = (p, q, a, b) => p === a && q === b || p === b && q === a;
 const vizinhos = (a, b, mare) => mapa.fronteiras.some(([p, q]) => par(p, q, a, b)) ||
@@ -68,13 +66,17 @@ function embaralhar(v, rnd) {
   return v;
 }
 
+function sortearMissoes(n, rnd) {
+  const monte = embaralhar(baralhoMissoes(n), rnd);
+  return Array.from({ length: n }, (_, p) => monte.splice(monte.findIndex(m => m.rival !== p), 1)[0]); // ninguém recebe a si mesmo
+}
+
 function novoJogo(n = 3, rnd = Math.random) {
   const inicio = Math.floor(rnd() * n), cada = f => Array.from({ length: n }, f);
   const g = {
     // Quando a divisão não é exata, o território a mais fica com quem joga por último.
     dono: embaralhar(TERRAS.map((_, i) => (inicio + n - 1 - i % n) % n), rnd), tropas: TERRAS.map(() => 1),
-    missoes: embaralhar(MISSOES.filter(m => !m.limite || LIMITE_RIVAL[n]), rnd).slice(0, n)
-      .map((m, p) => m.limite ? { ...m, limite: LIMITE_RIVAL[n], rival: (p + 1 + Math.floor(rnd() * (n - 1))) % n } : m),
+    missoes: sortearMissoes(n, rnd),
     hist: [], est: cada(() => ({ conquistas: 0, causadas: 0, sofridas: 0 })),
     cartas: cada(() => []), descarte: [], trocas: 0, chegaram: TERRAS.map(() => 0),
     baralho: embaralhar(Array.from({ length: TERRAS.length + CURINGAS }, (_, i) => i), rnd),
@@ -84,12 +86,16 @@ function novoJogo(n = 3, rnd = Math.random) {
   return g;
 }
 
-function cumpriu(g, p) {
-  const t = terrasDe(g, p), m = g.missoes[p];
-  return t.length >= metaGeral(g.missoes.length) || (m.limite ? terrasDe(g, m.rival).length <= m.limite : m.lista ? m.lista.every(k => g.dono[k] === p)
-    : m.rotas ? ROTAS.filter(([a, b]) => g.dono[a] === p && g.dono[b] === p).length >= m.rotas
-    : CONTINENTES.every((_, c) => t.filter(k => TERRAS[k][1] === c && g.tropas[k] > 1).length >= m.porContinente));
+// O que falta para o objetivo: [{ nome, tem, precisa }].
+function progresso(g, p) {
+  const m = g.missoes[p], meus = terrasDe(g, p);
+  const cont = i => ({ nome: CONTINENTES[i].nome, tem: meus.filter(t => TERRAS[t][1] === i).length, precisa: TERRAS.filter(t => t[1] === i).length });
+  if (m.rival !== undefined) return [{ nome: 'Rival eliminado', tem: terrasDe(g, m.rival).length ? 0 : 1, precisa: 1 }];
+  if (m.territorios) return [{ nome: m.tropas ? `Territórios com ${m.tropas} tropas ou mais` : 'Territórios', tem: meus.filter(t => g.tropas[t] >= (m.tropas ?? 1)).length, precisa: m.territorios }];
+  const outros = CONTINENTES.map((_, i) => i).filter(i => !m.continentes.includes(i)).map(cont).sort((a, b) => b.tem / b.precisa - a.tem / a.precisa);
+  return [...m.continentes.map(cont), ...m.mais1 ? [{ ...outros[0], nome: `Mais um: ${outros[0].nome}` }] : []];
 }
+const cumpriu = (g, p) => progresso(g, p).every(x => x.tem >= x.precisa);
 
 // No deslocamento, cada tropa anda uma vez só: quem acabou de chegar não sai de novo.
 const podeSair = (g, t) => g.tropas[t] - Math.max(1, g.chegaram[t]);
@@ -157,6 +163,8 @@ function jogar(g, p, a, rnd = Math.random) {
         const ganhas = embaralhar(g.cartas[alvo], rnd);
         g.cartas[p].push(...ganhas.splice(0, Math.max(0, MAX_CARTAS - g.cartas[p].length)));
         g.descarte.push(...ganhas); g.cartas[alvo] = [];
+        // Quem perdeu o rival para outra pessoa passa a ter um objetivo de territórios.
+        g.missoes = g.missoes.map((m, i) => i !== p && m.rival === alvo ? { territorios: DOMINIO[g.missoes.length][0], era: alvo } : m);
         ev.push({ k: 'eliminado', p, alvo });
       }
     }
@@ -187,4 +195,4 @@ function jogar(g, p, a, rnd = Math.random) {
 // O que o jogador p pode ver: missões alheias só aparecem no fim; das cartas alheias, só a quantidade.
 const visao = (g, p) => ({ ...g, baralho: null, descarte: null, cartas: g.cartas.map((c, i) => i === p ? c : c.map(() => null)), missoes: g.missoes.map((m, i) => i === p || g.venceu !== null ? m : null) });
 
-if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, aPor, metaGeral };
+if (typeof module !== 'undefined') module.exports = { TERRAS, idTerra, vizinhos, terrasDe, novoJogo, jogar, passarVez, visao, MISSOES, CONTINENTES, detalheReforco, textoMissao, ROTAS, trioValido, valorTroca, podeSair, podePor, aPor, progresso, baralhoMissoes };

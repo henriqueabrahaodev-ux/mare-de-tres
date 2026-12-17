@@ -68,13 +68,15 @@ function focar(...ts) {
 const terraEl = t => svg.querySelector(`[data-t="${t}"]`);
 function naTela(t) { const [x, y] = pos(t), p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()); return [p.x, p.y]; }
 
+// Territórios do objetivo: os continentes pedidos ou as terras do rival.
+const ehAlvo = (t, dono) => { const m = E.g.missoes[E.seat]; return !!m.continentes?.includes(TERRAS[t][1]) || m.rival === dono; };
 function pintarTerra(t, dono, tropas) {
   const el = terraEl(t);
   el.querySelector('.chao').setAttribute('fill', CORES[dono]);
   const m = marcaEl(t);
   m.querySelector('.ficha').innerHTML = FORMAS[dono];
   m.querySelector('.num').textContent = tropas;
-  m.classList.toggle('missao', !!E.g.missoes[E.seat]?.lista?.includes(t));
+  m.classList.toggle('missao', ehAlvo(t, dono));
   el.setAttribute('aria-label', `${TERRAS[t][0]}, ${CONTINENTES[TERRAS[t][1]].nome}, de ${nome(dono)}, ${tropas} tropas`);
 }
 
@@ -156,6 +158,7 @@ async function animar(e, g) {
     TERRAS.forEach((_, t) => pintarTerra(t, g.dono[t], g.tropas[t]));
     const op = t => ({ delay: t * 45, fill: 'backwards' });
     await Promise.all(TERRAS.flatMap((_, t) => [anima(marcaEl(t), [{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], 620, op(t)), anima(terraEl(t), [{ transform: 'translateY(-320px) scale(.3)', opacity: 0 }, { transform: 'translateY(12px) scale(1.12)', opacity: 1, offset: .75 }, { transform: 'none', opacity: 1 }], 620, op(t))]));
+    abrirObjetivo();
   } else if (e.k === 'por') {
     if (e.p !== E.seat) focar(e.t);
     pintarTerra(e.t, g.dono[e.t], g.tropas[e.t]);
@@ -182,6 +185,7 @@ async function animar(e, g) {
     else await espera(250);
   } else if (e.k === 'eliminado') {
     som('explosao'); await faixa(`${nome(e.alvo)} foi eliminado!`, '#0a0d0c', 1700);
+    if (g.missoes[E.seat]?.era === e.alvo && g.venceu === null) { avisar('Seu objetivo mudou.'); abrirObjetivo(); }
   } else if (e.k === 'mover') {
     await velejar(e.de, e.para, e.p);
     pintarTerra(e.de, e.p, g.tropas[e.de]); pintarTerra(e.para, e.p, g.tropas[e.para]); saltar(e.para);
@@ -229,7 +233,7 @@ let E = null;          // último estado mostrado: {seat, jogadores, g}
 let fila = [], ocupado = false, sel = null, alvo = null;
 let aguardando = false; // jogada enviada, ainda sem resposta: evita que um toque duplo valha por dois
 let escolha = null;     // quantidade de tropas escolhida no controle
-let mudouEm = Date.now(), missaoAberta = !matchMedia('(max-width:640px),(max-height:500px)').matches;
+let mudouEm = Date.now();
 const PARADO_MS = 90000;
 const nome = p => E?.jogadores[p]?.nome ?? '…';
 
@@ -334,8 +338,9 @@ function pintar() {
     acoes += btn('fim', 'Encerrar a vez', 'leve');
   }
   const b = $('#barra'); b.style.setProperty('--c', CORES[g.vez]);
-  b.innerHTML = `<div class="txt"><b class="t">${esc(titulo)}</b>${esc(texto)}</div><div class="acoes">${acoes}</div>` +
-    (g.venceu === null ? `<details class="missao" ${missaoAberta ? 'open' : ''}><summary>Sua missão secreta</summary>${esc(textoMissao(g.missoes[eu], E.jogadores.map(j => j.nome)))}. Com ${metaGeral(E.jogadores.length)} territórios, qualquer um vence.</details>` : '');
+  b.innerHTML = `<div class="txt"><b class="t">${esc(titulo)}</b>${esc(texto)}</div><div class="acoes">${acoes}</div>`;
+  $('#verObj').hidden = g.venceu !== null;
+  if ($('#objetivo').open) pintarObjetivo();
   // Redesenhar tira o foco do teclado: devolve ao mesmo lugar.
   if (foco.t) terraEl(foco.t).focus({ preventScroll: true }); else if (foco.a) $(`#barra [data-a="${foco.a}"]`)?.focus();
 }
@@ -351,6 +356,18 @@ $('#verHist').onclick = () => {
   $('#hist ol').innerHTML = E.g.hist.map(e => `<li class="${e.k}">${esc(linhaHist(e))}</li>`).reverse().join('') || '<li>Nada aconteceu ainda.</li>';
   $('#hist').showModal();
 };
+/* objetivo */
+function pintarObjetivo() {
+  const g = E.g, m = g.missoes[E.seat], nomes = E.jogadores.map(x => x.nome);
+  const mapa = `<svg viewBox="0 0 ${MAPA.W} ${MAPA.H}" aria-hidden="true">${MAPA.caminhos.map((d, t) => `<path d="${d}" class="${(m.territorios ? g.dono[t] === E.seat : ehAlvo(t, g.dono[t])) ? g.dono[t] === E.seat ? 'tenho' : 'falta' : ''}"/>`).join('')}</svg>`;
+  const linhas = m.rival !== undefined ? `<p>${esc(nomes[m.rival])} ainda tem ${terrasDe(g, m.rival).length} territórios. O último precisa ser tomado por você. Se outra pessoa eliminar esse rival, seu objetivo vira dominar territórios.</p>`
+    : progresso(g, E.seat).map(x => `<div class="prog"><span>${x.nome}</span><b>${Math.min(x.tem, x.precisa)} de ${x.precisa}</b><progress value="${x.tem}" max="${x.precisa}" aria-label="${x.nome}"></progress></div>`).join('');
+  $('#objCorpo').innerHTML = `<strong class="alvoTxt">${esc(textoMissao(m, nomes))}</strong>${m.era !== undefined ? `<p>Outra pessoa eliminou ${esc(nomes[m.era])}, então seu objetivo mudou.</p>` : ''}${mapa}
+    <p class="leg">${m.territorios ? '<i class="tenho"></i>Seus territórios' : '<i class="falta"></i>Falta tomar' + (m.rival === undefined ? ' <i class="tenho"></i>Já é seu' : '')}</p>${linhas}<p>É segredo: só você vê.</p>`;
+}
+function abrirObjetivo() { if (!E?.g || E.g.venceu !== null) return; pintarObjetivo(); if (!$('#objetivo').open) $('#objetivo').showModal(); }
+$('#verObj').onclick = abrirObjetivo;
+
 /* cartas */
 const DESENHO_SIMBOLO = [
   '<circle cy="-13" r="4"/><path d="M0-9V15M-8-3H8M-14 4Q-11 15 0 15T14 4"/>',
@@ -407,7 +424,6 @@ svg.addEventListener('keydown', e => {
   const t = e.target.closest('.terra');
   if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tocar(+t.dataset.t); }
 });
-$('#barra').addEventListener('toggle', e => { missaoAberta = e.target.open; }, true);
 $('#barra').addEventListener('input', e => { if (e.target.id === 'qtd') $('#barra output').textContent = escolha = Number(e.target.value); });
 $('#barra').addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a, n = Number($('#qtd')?.value);
@@ -530,8 +546,8 @@ const REGRAS = `<details><summary>Como se joga</summary><ul>
   <li>Conquistou algo na vez? Ganha 1 carta. Três cartas com símbolos iguais, ou todos diferentes, valem tropas; o curinga serve como qualquer símbolo. A primeira troca vale 4 e cada troca seguinte vale 2 a mais.</li>
   <li>Se a carta trocada for de um território seu, ele ganha ${BONUS_CARTA} tropas. Com ${MAX_CARTAS} cartas, a troca é obrigatória. Quem elimina um jogador fica com as cartas dele, até completar ${MAX_CARTAS}.</li>
   <li>Continente inteiro rende tropas extras por vez, para usar nele: ${CONTINENTES.map(c => `${c.nome} ${c.bonus}`).join(', ')}.</li>
-  <li>Seus alvos de missão têm o nome em amarelo no mapa.</li>
-  <li>Vence quem cumprir a missão secreta ou dominar, dos ${TERRAS.length} territórios: ${[2, 3, 4, 5, 6].map(n => `${metaGeral(n)} com ${n} jogadores`).join(', ')}.</li></ul></details>`;
+  <li>Cada um tem um objetivo secreto: conquistar continentes, dominar territórios ou eliminar um adversário. Veja o seu no botão Meu objetivo.</li>
+  <li>No mapa, os alvos do seu objetivo têm o nome em amarelo. Quem cumprir o objetivo primeiro vence.</li></ul></details>`;
 function telaInicio() {
   $('#capa').innerHTML = `<form class="cartao"><h1>Maré de Três</h1><p>${idSala ? 'Sua frota está de prontidão. Diga seu nome e entre na guerra.' : 'De 2 a 6 potências, um mundo em ruínas e uma maré que muda os caminhos. Crie a sala e mande o link.'}</p>
     <label for="nome">Seu nome<input type="text" id="nome" maxlength="14" required autocomplete="nickname" value="${esc(guarda.ler('nome') || '')}"></label>
@@ -571,6 +587,6 @@ else {
   let minha = null;
   try { minha = JSON.parse(guarda.ler('sala:' + idSala)); } catch { /* registro corrompido: entra como convidado */ }
   if (idSala && minha?.lugares) {
-    if (!minha.g?.sobraCont) minha.g = null; // partida salva por uma versão antiga das regras
+    if (!minha.g?.sobraCont || minha.g.missoes.some(m => m.nome)) minha.g = null; // partida salva por uma versão antiga das regras
     minha.pronta = false; abrirSala(minha); } else telaInicio();
 }

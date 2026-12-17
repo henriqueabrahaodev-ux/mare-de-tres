@@ -23,8 +23,15 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #mare{background:var(--papel);border-radius:3px;padding:6px 12px;font-size:14px;display:grid;place-content:center;text-align:center;line-height:1.2}
 
 #ferr{display:grid;gap:4px;grid-template-columns:auto auto;align-content:center}#ferr button{min-height:32px;padding:4px 10px;font-size:14px;box-shadow:none}
-#hist,#cartas{background:var(--papel);color:var(--tinta);border:3px solid var(--preto);border-radius:3px;width:min(520px,92vw);max-height:80vh;padding:18px}
-#hist::backdrop,#cartas::backdrop{background:#000a}#hist form,#cartas form{display:flex;justify-content:space-between;align-items:center;gap:12px}#hist ol{list-style:none;padding:0;margin:12px 0 0}#hist li{padding:6px 0;border-bottom:1px solid #3b4440}#hist .vez{color:#c9a24a;font-weight:700}#hist .eliminado,#hist .vitoria{color:var(--alerta);font-weight:700}
+#hist,#cartas,#objetivo{background:var(--papel);color:var(--tinta);border:3px solid var(--preto);border-radius:3px;width:min(520px,92vw);max-height:80vh;padding:18px}
+#hist::backdrop,#cartas::backdrop,#objetivo::backdrop{background:#000a}#hist form,#cartas form{display:flex;justify-content:space-between;align-items:center;gap:12px}#hist ol{list-style:none;padding:0;margin:12px 0 0}#hist li{padding:6px 0;border-bottom:1px solid #3b4440}#hist .vez{color:#c9a24a;font-weight:700}#hist .eliminado,#hist .vitoria{color:var(--alerta);font-weight:700}
+
+#verObj{position:absolute;right:14px;top:14px;z-index:2}
+#objetivo form{display:grid;gap:14px}#objetivo[open]{animation:entra .5s cubic-bezier(.2,1.5,.4,1)}#objCorpo{display:grid;gap:12px}#objetivo p{margin:0}
+#objetivo .alvoTxt{font-size:24px;line-height:1.2;color:#ffcf5a}#objetivo button{position:sticky;bottom:0}
+#objetivo{max-height:94vh}#objetivo svg{width:100%;max-height:26vh;background:#141817;border-radius:3px}#objetivo path{fill:#3b4440;stroke:#0a0d0c;stroke-width:2}#objetivo path.falta{fill:#a5301c}#objetivo path.tenho{fill:#c9a24a}
+.leg i{display:inline-block;width:14px;height:14px;margin:0 6px 0 0;vertical-align:-2px;background:#c9a24a}.leg i.falta{background:#a5301c}.leg i+i,.leg .tenho:not(:first-child){margin-left:14px}
+.prog{display:grid;grid-template-columns:1fr auto;gap:4px 10px}.prog progress{grid-column:1/-1;width:100%;height:12px;accent-color:#c9a24a}
 
 #mao{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin:12px 0}
 .carta{display:grid;justify-items:center;gap:6px;background:#141817;border:3px solid #4a5650;padding:10px 8px;min-height:176px;align-content:space-between}
@@ -89,7 +96,6 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 #barra .txt{flex:1 1 260px;white-space:pre-line}
 #barra b.t{font-size:22px;display:block}
 #barra .acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#barra .missao{flex-basis:100%;font-size:15px}
 input[type=range]{width:130px;height:44px;accent-color:var(--tinta)}
 output{font:400 26px "Black Ops One","Barlow Semi Condensed",sans-serif;min-width:1.5em;text-align:center}
 
@@ -123,4 +129,5 @@ details summary{cursor:pointer;min-height:32px;font-weight:700}details li{margin
 @media(max-width:1200px){#topo.muitos{flex-wrap:wrap}.muitos #jogadores{flex-basis:100%}.muitos .jog{gap:2px 8px;padding:5px 8px}.muitos .jog svg{width:22px;height:22px;grid-row:auto}.muitos .jog small{grid-column:1/-1}.muitos #mare{margin-left:auto;display:flex;gap:8px;align-items:center}.muitos #ferr{display:flex}}
 @media(max-width:640px){#topo{padding:8px;gap:6px;flex-wrap:wrap}#jogadores{flex-basis:100%;gap:5px;grid-template-columns:repeat(min(var(--n,3),3),minmax(0,1fr))}.jog{padding:5px 6px}.jog svg{width:20px;height:20px}.jog strong{font-size:14px}.jog small{white-space:normal;line-height:1.2;grid-column:1/-1}.jog svg{grid-row:auto}#mare{flex:1;padding:3px 8px}#ferr{display:flex}#ferr button{min-height:44px}#barra{padding:8px 12px;height:176px;overflow:auto;align-content:flex-start}#barra .txt{flex-basis:100%}.jog strong span{display:none}.jog.eu strong{text-decoration:underline 3px}.dado{width:36px;height:36px}.dado div u{width:6px;height:6px}#dados{padding:10px}#dados .fila{gap:8px}}
 @media(max-height:500px){#topo,#topo.muitos{padding:4px 8px;flex-wrap:nowrap}#jogadores,.muitos #jogadores{flex-basis:0;grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}.muitos .mais,.muitos .jog strong span{display:none}.muitos .jog{gap:0 4px;padding:3px 4px}.muitos .jog svg{width:15px;height:15px}.muitos .jog strong{font-size:12px;text-overflow:clip}.muitos .jog small{font-size:11px}.muitos #mare{display:grid;gap:0}#mare{flex:none}#ferr{display:flex}#ferr button{min-height:44px}#barra{height:96px;min-height:0;padding:6px 12px;overflow:auto;align-content:flex-start}#barra .txt{flex-basis:200px}}
+@media(max-height:500px){#objetivo{width:min(700px,94vw);padding:12px 18px}#objetivo form{gap:8px}#objCorpo{grid-template-columns:1fr 1fr;gap:6px 16px;align-items:start}#objCorpo>*{grid-column:1}#objetivo svg{grid-column:2;grid-row:1/span 7;max-height:56vh}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
